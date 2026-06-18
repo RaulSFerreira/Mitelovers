@@ -1,0 +1,95 @@
+@startuml
+autonumber
+hide footbox
+title Get Genres
+
+participant ":AppraisalEntityRESTController" as Ctrl
+participant ":IGenreRepository" as GenreRepo
+participant ":IGenreRepositoryJPA" as RepoJPA
+participant ":GenreAssembler" as GenreAssembler
+participant "listGenreDM\n:List<GenreDM>" as GenreDMs
+participant ":GenreFactory" as GenreFactory
+participant "persistedGenreList\n:List<Genre>" as persistedGenreList
+participant "persistedGenre\n:Genre" as persistedGenre
+participant ":GenreMapper" as GenreMapper
+participant "listOfGenreDTO\n:List<GenreDTO>" as GenreDTO
+participant "genre\n:Genre" as Genre
+participant "genreDTO\n:GenreDTO" as GDTO
+database "Database" as DB
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1_MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> GenreRepo : findAll()
+activate GenreRepo
+
+GenreRepo -> RepoJPA : findAll()
+activate RepoJPA
+
+RepoJPA -> DB : SELECT * FROM genre
+activate DB
+DB --> RepoJPA : data
+deactivate DB
+
+RepoJPA -->> GenreDMs ** : <<create>>
+RepoJPA --> GenreRepo : listGenreDM
+deactivate RepoJPA
+
+GenreRepo -> GenreAssembler : toDomainList(listGenreDM)
+activate GenreAssembler
+
+GenreAssembler -->> persistedGenreList ** : <<create>>
+
+loop for each genreDM in listGenreDM
+    GenreAssembler -> GenreDMs : getId()
+    activate GenreDMs
+    GenreDMs --> GenreAssembler : genreId
+    deactivate GenreDMs
+
+    GenreAssembler -> GenreDMs : getGenreType()
+    activate GenreDMs
+    GenreDMs --> GenreAssembler : genreType
+    deactivate GenreDMs
+
+    GenreAssembler -> GenreFactory : create(genreId, genreType)
+    activate GenreFactory
+    GenreFactory -->> persistedGenre ** : <<create>>
+    GenreFactory --> GenreAssembler : persistedGenre
+    deactivate GenreFactory
+
+    GenreAssembler -> GenreAssembler : persistedGenreList.add(persistedGenre)
+end
+
+GenreAssembler --> GenreRepo : persistedGenreList
+deactivate GenreAssembler
+
+GenreRepo --> Ctrl : persistedGenreList
+deactivate GenreRepo
+
+Ctrl -> GenreMapper : toDTOs(persistedGenreList)
+activate GenreMapper
+
+GenreMapper -->> GenreDTO ** : <<create>>
+
+loop for each genre in persistedGenreList
+    GenreMapper -> Genre : getId()
+    activate Genre
+    Genre --> GenreMapper : id
+    deactivate Genre
+
+    GenreMapper -> Genre : getTitle()
+    activate Genre
+    Genre --> GenreMapper : title
+    deactivate Genre
+
+    GenreMapper -->> GDTO ** : <<create>>
+    GenreMapper -> GenreMapper : listOfGenreDTO.add(genreDTO)
+end
+
+GenreMapper --> Ctrl : listOfGenreDTO
+deactivate GenreMapper
+
+@enduml

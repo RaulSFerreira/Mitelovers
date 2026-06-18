@@ -1,0 +1,96 @@
+@startuml
+autonumber
+hide footbox
+title Register Appraisal Entity
+
+participant ":AppraisalEntityService" as Service
+participant ":AppraisalEntityAuthorizationPolicy" as Policy
+participant ":IAppraisalEntityRepository" as AppraisalRepo
+participant ":AppraisalAssembler" as AppraisalAssembler
+participant ":AppraisalEntityFactory" as Factory
+participant "apEn\n:AppraisalEntity" as AppraisalEntity
+participant "apEnDM\n:AppraisalEntityDM" as ApEnDM
+participant ":IAppraisalEntityRepositoryJPA" as ApRepoJPA
+participant "persistedApEnDM\n:AppraisalEntityDM" as persistedApEnDM
+participant "apEnPersisted\n:AppraisalEntity" as AppraisalEntityPersisted
+database "Database" as DB
+
+note over Service #E3F2FD
+<b>Navigation</b>
+---
+[[1_MainDiagram.puml Return to Main Diagram]]
+end note
+
+Service -> Policy : canRegisterAppraisalEntity()
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+Service -> Factory : create(name, contact, genreIds, publicationTypeIds)
+activate Factory
+Factory -->> AppraisalEntity ** : <<create>>
+Factory --> Service : apEn
+deactivate Factory
+
+Service -> AppraisalRepo : save(apEn)
+activate AppraisalRepo
+
+AppraisalRepo -> AppraisalAssembler : toDM(apEn)
+activate AppraisalAssembler
+AppraisalAssembler -->> ApEnDM ** : <<create>>
+AppraisalAssembler --> AppraisalRepo : apEnDM
+deactivate AppraisalAssembler
+
+AppraisalRepo -> ApRepoJPA : save(apEnDM)
+activate ApRepoJPA
+
+ApRepoJPA -> DB : INSERT INTO appraisal_entity ...
+activate DB
+DB --> ApRepoJPA : data
+deactivate DB
+
+ApRepoJPA -->> persistedApEnDM ** : <<create>>
+ApRepoJPA --> AppraisalRepo : persistedApEnDM
+deactivate ApRepoJPA
+
+AppraisalRepo -> AppraisalAssembler : toDomain(persistedApEnDM)
+activate AppraisalAssembler
+
+AppraisalAssembler -> ApEnDM : getId()
+activate ApEnDM
+ApEnDM --> AppraisalAssembler : id
+deactivate ApEnDM
+
+AppraisalAssembler -> ApEnDM : getName()
+activate ApEnDM
+ApEnDM --> AppraisalAssembler : name
+deactivate ApEnDM
+
+AppraisalAssembler -> ApEnDM : getContact()
+activate ApEnDM
+ApEnDM --> AppraisalAssembler : contact
+deactivate ApEnDM
+
+AppraisalAssembler -> ApEnDM : getGenres()
+activate ApEnDM
+ApEnDM --> AppraisalAssembler : genreIds
+deactivate ApEnDM
+
+AppraisalAssembler -> ApEnDM : getPublicationTypes()
+activate ApEnDM
+ApEnDM --> AppraisalAssembler : publicationTypeIds
+deactivate ApEnDM
+
+AppraisalAssembler -> Factory : create(id, name, contact, genreIds, publicationTypeIds)
+activate Factory
+Factory -->> AppraisalEntityPersisted ** : <<create>>
+Factory --> AppraisalAssembler : apEnPersisted
+deactivate Factory
+
+AppraisalAssembler --> AppraisalRepo : apEnPersisted
+deactivate AppraisalAssembler
+
+AppraisalRepo --> Service : apEnPersisted
+deactivate AppraisalRepo
+
+@enduml

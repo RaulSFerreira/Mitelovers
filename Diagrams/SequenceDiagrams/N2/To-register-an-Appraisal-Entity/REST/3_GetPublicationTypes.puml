@@ -1,0 +1,95 @@
+@startuml
+autonumber
+hide footbox
+title Get Publication Types
+
+participant ":AppraisalEntityRESTController" as Ctrl
+participant ":IPublicationTypeRepository" as PubTypeRepo
+participant ":IPublicationTypeRepositoryJPA" as PubRepoJPA
+participant "pubTypeListDM\n:List<PublicationTypeDM>" as pubTypeDM
+participant ":PublicationTypeAssembler" as PubAssembler
+participant "persistedPublicationTypeList\n:List<PublicationType>" as persistedPubTypeList
+participant ":PublicationTypeFactory" as PubFactory
+participant "persistedPublicationType\n:PublicationType" as persistedPubType
+participant ":PublicationTypeMapper" as PubTypeMapper
+participant "listOfPublicationTypeDTO\n:List<PublicationTypeDTO>" as PubTypeDTO
+participant "publicationType\n:PublicationType" as PublicationType
+participant "publicationTypeDTO\n:PublicationTypeDTO" as PDTO
+database "Database" as DB
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1_MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> PubTypeRepo : findAll()
+activate PubTypeRepo
+
+PubTypeRepo -> PubRepoJPA : findAll()
+activate PubRepoJPA
+
+PubRepoJPA -> DB : SELECT * FROM publication_type
+activate DB
+DB --> PubRepoJPA : data
+deactivate DB
+
+PubRepoJPA -->> pubTypeDM ** : <<create>>
+PubRepoJPA --> PubTypeRepo : pubTypeListDM
+deactivate PubRepoJPA
+
+PubTypeRepo -> PubAssembler : toDomainList(pubTypeListDM)
+activate PubAssembler
+
+PubAssembler -->> persistedPubTypeList ** : <<create>>
+
+loop for each pubTypeDM in pubTypeListDM
+    PubAssembler -> pubTypeDM : getId()
+    activate pubTypeDM
+    pubTypeDM --> PubAssembler : pubTypeId
+    deactivate pubTypeDM
+
+    PubAssembler -> pubTypeDM : getMediaFormat()
+    activate pubTypeDM
+    pubTypeDM --> PubAssembler : mediaFormat
+    deactivate pubTypeDM
+
+    PubAssembler -> PubFactory : create(pubTypeId, mediaFormat)
+    activate PubFactory
+    PubFactory -->> persistedPubType ** : <<create>>
+    PubFactory --> PubAssembler : persistedPublicationType
+    deactivate PubFactory
+
+    PubAssembler -> PubAssembler : persistedPublicationTypeList.add(persistedPublicationType)
+end
+
+PubAssembler --> PubTypeRepo : persistedPublicationTypeList
+deactivate PubAssembler
+
+PubTypeRepo --> Ctrl : persistedPublicationTypeList
+deactivate PubTypeRepo
+
+Ctrl -> PubTypeMapper : toDTOs(persistedPublicationTypeList)
+activate PubTypeMapper
+
+PubTypeMapper -->> PubTypeDTO ** : <<create>>
+
+loop for each publicationType in persistedPublicationTypeList
+    PubTypeMapper -> PublicationType : getId()
+    activate PublicationType
+    PublicationType --> PubTypeMapper : id
+    deactivate PublicationType
+
+    PubTypeMapper -> PublicationType : getMediaFormat()
+    activate PublicationType
+    PublicationType --> PubTypeMapper : mediaFormat
+    deactivate PublicationType
+
+    PubTypeMapper -->> PDTO ** : <<create>>
+    PubTypeMapper -> PubTypeMapper : listOfPublicationTypeDTO.add(publicationTypeDTO)
+end
+
+PubTypeMapper --> Ctrl : listOfPublicationTypeDTO
+deactivate PubTypeMapper
+
+@enduml
