@@ -1,0 +1,131 @@
+@startuml
+autonumber
+hide footbox
+title Get Available Publications
+
+participant ":CollectionOfPublicationsRESTController" as Ctrl
+participant ":CollectionOfPublicationsMapper" as Mapper
+participant ":CollectionOfPublicationsService" as Service
+participant ":IPublicationSampleRepository" as PublicationSampleRepo
+participant ":IPublicationSampleRepositoryJPA" as PublicationSampleRepoJPA
+participant ":PublicationSampleAssembler" as PublicationSampleAssembler
+participant ":PublicationSampleFactory" as PublicationSampleFactory
+participant "publicationSampleDMList\n:List<PublicationSampleDM>" as publicationSampleDMList
+participant "publicationAvailable\n:List<PublicationSample>" as publicationAvailable
+participant "publicationSample\n:PublicationSample" as PublicationSample
+participant "listOfAvailablePublicationDTO\n:List<PublicationSampleDTO>" as listOfAvailablePublicationDTO
+participant "publicationSampleDTO\n:PublicationSampleDTO" as publicationSampleDTO
+Database "Database" as DB
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1_MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Ctrl : id: UserId
+deactivate Mapper
+
+Ctrl -> Mapper : toCollectionId(collectionId)
+activate Mapper
+Mapper --> Ctrl : id: CollectionId
+deactivate Mapper
+
+Ctrl -> Service : getAvailablePublications(userId, collectionId)
+activate Service
+
+Service -> PublicationSampleRepo : findAvailableForCollection(userId, collectionId)
+activate PublicationSampleRepo
+
+PublicationSampleRepo -> PublicationSampleRepoJPA : findAvailableByUserIdAndNotInCollection(userId, collectionId)
+activate PublicationSampleRepoJPA
+
+PublicationSampleRepoJPA -> DB : SELECT * FROM publication_sample WHERE owner_id = ? AND id NOT IN (SELECT ...)
+activate DB
+DB --> PublicationSampleRepoJPA : data
+deactivate DB
+
+PublicationSampleRepoJPA -->> publicationSampleDMList ** : <<create>>
+PublicationSampleRepoJPA --> PublicationSampleRepo : publicationSampleDMList
+deactivate PublicationSampleRepoJPA
+
+PublicationSampleRepo -> PublicationSampleAssembler : toDomainList(publicationSampleDMList)
+activate PublicationSampleAssembler
+
+PublicationSampleAssembler -->> publicationAvailable ** : <<create>>
+
+loop for each publicationSampleDM in publicationSampleDMList
+    PublicationSampleAssembler -> publicationSampleDMList : getPubSampleId()
+    activate publicationSampleDMList
+    publicationSampleDMList --> PublicationSampleAssembler : pubSampleId
+    deactivate publicationSampleDMList
+
+    PublicationSampleAssembler -> publicationSampleDMList : getBdId()
+    activate publicationSampleDMList
+    publicationSampleDMList --> PublicationSampleAssembler : bibliographicalDataId
+    deactivate publicationSampleDMList
+
+    PublicationSampleAssembler -> publicationSampleDMList : getOwnerId()
+    activate publicationSampleDMList
+    publicationSampleDMList --> PublicationSampleAssembler : userId
+    deactivate publicationSampleDMList
+
+    PublicationSampleAssembler -> publicationSampleDMList : getPublicationStatus()
+    activate publicationSampleDMList
+    publicationSampleDMList --> PublicationSampleAssembler : publicationStatus
+    deactivate publicationSampleDMList
+
+    PublicationSampleAssembler -> publicationSampleDMList : getEditionId()
+    activate publicationSampleDMList
+    publicationSampleDMList --> PublicationSampleAssembler : editionId
+    deactivate publicationSampleDMList
+
+    PublicationSampleAssembler -> publicationSampleDMList : getCondition()
+    activate publicationSampleDMList
+    publicationSampleDMList --> PublicationSampleAssembler : condition
+    deactivate publicationSampleDMList
+
+    PublicationSampleAssembler -> PublicationSampleFactory : create(pubSampleId, bibliographicalDataId,\nuserId, publicationStatus, editionId, condition)
+    activate PublicationSampleFactory
+    PublicationSampleFactory -->> PublicationSample ** : <<create>>
+    PublicationSampleFactory --> PublicationSampleAssembler : publicationSample
+    deactivate PublicationSampleFactory
+
+    PublicationSampleAssembler -> PublicationSampleAssembler : publicationAvailable.add(publicationSample)
+end
+
+PublicationSampleAssembler --> PublicationSampleRepo : publicationAvailable
+deactivate PublicationSampleAssembler
+
+PublicationSampleRepo --> Service : publicationAvailable
+deactivate PublicationSampleRepo
+
+Service --> Ctrl : publicationAvailable
+deactivate Service
+
+Ctrl -> Mapper : toDTOs(publicationAvailable)
+activate Mapper
+
+Mapper -->> listOfAvailablePublicationDTO ** : <<create>>
+
+loop for each publicationSample in publicationAvailable
+    Mapper -> PublicationSample : getId()
+    activate PublicationSample
+    PublicationSample --> Mapper : id
+    deactivate PublicationSample
+
+    Mapper -> PublicationSample : getTitle()
+    activate PublicationSample
+    PublicationSample --> Mapper : title
+    deactivate PublicationSample
+
+    Mapper -->> publicationSampleDTO ** : <<create>>
+    Mapper -> Mapper : listOfAvailablePublicationDTO.add(publicationSampleDTO)
+end
+
+Mapper --> Ctrl : listOfAvailablePublicationDTO
+deactivate Mapper
+
+@enduml

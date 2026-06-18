@@ -1,0 +1,93 @@
+@startuml
+autonumber
+hide footbox
+title As a User, I want to add a Publication to one of my Collections
+
+participant ":Root" as Root
+participant ":CollectionOfPublicationsRESTController" as Ctrl
+participant ":CollectionOfPublicationsMapper" as Mapper
+participant ":CollectionOfPublicationsService" as Service
+participant "publicationSampleDTO\n:PublicationSampleDTO" as DTO
+
+[o-> Root : OPTIONS /collections
+activate Root
+
+Root -> Ctrl : optionsCollections()
+activate Ctrl
+Ctrl --> Root : 200 OK\n Allow: GET, POST, OPTIONS
+deactivate Ctrl
+
+[o<-- Root : 200 OK\n Allow: GET, POST, OPTIONS
+deactivate Root
+
+[o-> Root : GET /collections?userId={userId}
+activate Root
+
+Root -> Ctrl : getUserCollections(userId)
+activate Ctrl
+
+ref over Ctrl
+  [[2_GetUserCollections.puml Get User Collections]]
+end ref
+
+Ctrl --> Root : 200 OK\n body: listOfCollectionsDTO
+deactivate Ctrl
+
+[o<-- Root : 200 OK\n body: listOfCollectionsDTO
+deactivate Root
+
+[o-> Root : GET /collections/{collectionId}/available-publications?userId={userId}
+activate Root
+
+Root -> Ctrl : getAvailablePublications(userId, collectionId)
+activate Ctrl
+
+ref over Ctrl
+  [[3_GetAvailablePublications.puml Get Available Publications]]
+end ref
+
+Ctrl --> Root : 200 OK\n body: listOfAvailablePublicationDTO
+deactivate Ctrl
+
+[o<-- Root : 200 OK\n body: listOfAvailablePublicationDTO
+deactivate Root
+
+[o-> Root : POST /collections/{collectionId}/publications
+activate Root
+
+Root -> Ctrl : addPublicationsToCollection(collectionId, addPublicationsRequest)
+activate Ctrl
+
+Ctrl -> Mapper : toPublicationSampleIds(addPublicationsRequest)
+activate Mapper
+Mapper --> Ctrl : publicationSampleIds: List<PublicationSampleId>
+deactivate Mapper
+
+Ctrl -> Mapper : toCollectionId(collectionId)
+activate Mapper
+Mapper --> Ctrl : id: CollectionId
+deactivate Mapper
+
+Ctrl -> Service : addPublicationsToCollection(id, publicationSampleIds)
+activate Service
+
+ref over Service
+  [[4_AddPublicationToCollection.puml Add Publication to Collection]]
+end ref
+
+Service --> Ctrl : persistedPublicationSamples
+deactivate Service
+
+Ctrl -> Mapper : toDTOs(persistedPublicationSamples)
+activate Mapper
+Mapper -->> DTO ** : <<create>>
+Mapper --> Ctrl : publicationSampleDTOs
+deactivate Mapper
+
+Ctrl --> Root : 200 OK\n body: publicationSampleDTOs
+deactivate Ctrl
+
+[o<-- Root : 200 OK\n body: publicationSampleDTOs
+deactivate Root
+
+@enduml

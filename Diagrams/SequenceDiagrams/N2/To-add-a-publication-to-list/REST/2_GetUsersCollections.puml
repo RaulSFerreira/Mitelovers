@@ -1,0 +1,117 @@
+@startuml
+autonumber
+hide footbox
+title Get User Collections
+
+participant ":CollectionOfPublicationsRESTController" as Ctrl
+participant ":CollectionOfPublicationsMapper" as Mapper
+participant ":CollectionOfPublicationsService" as Service
+participant ":ICollectionOfPublicationsRepository" as CollectionRepo
+participant ":ICollectionOfPublicationsRepositoryJPA" as CollectionRepoJPA
+participant ":CollectionOfPublicationsAssembler" as CollectionAssembler
+participant "collectionDMList\n:List<CollectionOfPublicationsDM>" as collectionDMList
+participant ":CollectionOfPublicationsFactory" as CollectionFactory
+participant "userCollections\n:List<CollectionOfPublications>" as userCollections
+participant "collection\n:CollectionOfPublications" as Collection
+participant "listOfCollectionsDTO\n:List<CollectionOfPublicationsDTO>" as listOfCollectionsDTO
+participant "collectionOfPublications\n:CollectionOfPublications" as CP
+participant "collectionDTO\n:CollectionOfPublicationsDTO" as collectionDTO
+Database "Database" as DB
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1_MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Ctrl : id: UserId
+deactivate Mapper
+
+Ctrl -> Service : getUserCollections(id)
+activate Service
+
+Service -> CollectionRepo : getUserCollections(id)
+activate CollectionRepo
+
+CollectionRepo -> CollectionRepoJPA : findByUserId(id)
+activate CollectionRepoJPA
+
+CollectionRepoJPA -> DB : SELECT * FROM collection_of_publications WHERE user_id = ?
+activate DB
+DB --> CollectionRepoJPA : data
+deactivate DB
+
+CollectionRepoJPA -->> collectionDMList ** : <<create>>
+CollectionRepoJPA --> CollectionRepo : collectionDMList
+deactivate CollectionRepoJPA
+
+CollectionRepo -> CollectionAssembler : toDomainList(collectionDMList)
+activate CollectionAssembler
+
+CollectionAssembler -->> userCollections ** : <<create>>
+
+loop for each collectionDM in collectionDMList
+    CollectionAssembler -> collectionDMList : getId()
+    activate collectionDMList
+    collectionDMList --> CollectionAssembler : collectionId
+    deactivate collectionDMList
+
+    CollectionAssembler -> collectionDMList : getCollectionName()
+    activate collectionDMList
+    collectionDMList --> CollectionAssembler : collectionName
+    deactivate collectionDMList
+
+    CollectionAssembler -> collectionDMList : getCollectionGenreId()
+    activate collectionDMList
+    collectionDMList --> CollectionAssembler : genreId
+    deactivate collectionDMList
+
+    CollectionAssembler -> collectionDMList : isPrivate()
+    activate collectionDMList
+    collectionDMList --> CollectionAssembler : private
+    deactivate collectionDMList
+
+    CollectionAssembler -> CollectionFactory : create(collectionId, collectionName, genreId, ownerId, private)
+    activate CollectionFactory
+    CollectionFactory -->> Collection ** : <<create>>
+    CollectionFactory --> CollectionAssembler : collection
+    deactivate CollectionFactory
+
+    CollectionAssembler -> CollectionAssembler : userCollections.add(collection)
+end
+
+CollectionAssembler --> CollectionRepo : userCollections
+deactivate CollectionAssembler
+
+CollectionRepo --> Service : userCollections
+deactivate CollectionRepo
+
+Service --> Ctrl : userCollections
+deactivate Service
+
+Ctrl -> Mapper : toDTOs(userCollections)
+activate Mapper
+
+Mapper -->> listOfCollectionsDTO ** : <<create>>
+
+loop for each collection in userCollections
+    Mapper -> CP : getId()
+    activate CP
+    CP --> Mapper : id
+    deactivate CP
+
+    Mapper -> CP : getCollectionName()
+    activate CP
+    CP --> Mapper : collectionName
+    deactivate CP
+
+    Mapper -->> collectionDTO ** : <<create>>
+    Mapper -> Mapper : listOfCollectionsDTO.add(collectionDTO)
+end
+
+Mapper --> Ctrl : listOfCollectionsDTO
+deactivate Mapper
+
+@enduml

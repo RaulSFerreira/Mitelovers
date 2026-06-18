@@ -1,0 +1,167 @@
+@startuml
+autonumber
+hide footbox
+title Add Publication to Collection
+
+participant ":CollectionOfPublicationsService" as Service
+participant ":CollectionOfPublicationsAuthorizationPolicy" as Policy
+participant ":IPublicationSampleRepository" as PublicationSampleRepo
+participant ":IPublicationSampleRepositoryJPA" as PublicationSampleRepoJPA
+participant ":PublicationSampleAssembler" as PublicationSampleAssembler
+participant ":PublicationSampleFactory" as PublicationSampleFactory
+participant "publicationSampleDM\n:PublicationSampleDM" as publicationSampleDM
+participant "publicationSample\n:PublicationSample" as PublicationSample
+participant "persistedPublicationSampleDM\n:PublicationSampleDM" as persistedPublicationSampleDM
+participant "persistedPublicationSample\n:PublicationSample" as persistedPublicationSample
+participant "persistedPublicationSamples\n:List<PublicationSample>" as persistedList
+participant "Database" as DB
+
+note over Service #E3F2FD
+<b>Navigation</b>
+---
+[[1_MainDiagram.puml Return to Main Diagram]]
+end note
+
+Service -> Policy : canAddPublicationToCollection()
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+loop for each publicationSampleId in publicationSampleIds
+
+    Service -> PublicationSampleRepo : findById(publicationSampleId)
+    activate PublicationSampleRepo
+
+    PublicationSampleRepo -> PublicationSampleRepoJPA : findById(publicationSampleId)
+    activate PublicationSampleRepoJPA
+
+    PublicationSampleRepoJPA -> DB : SELECT * FROM publication_sample WHERE id = ?
+    activate DB
+    DB --> PublicationSampleRepoJPA : data
+    deactivate DB
+
+    PublicationSampleRepoJPA -->> publicationSampleDM ** : <<create>>
+    PublicationSampleRepoJPA --> PublicationSampleRepo : publicationSampleDM
+    deactivate PublicationSampleRepoJPA
+
+    PublicationSampleRepo -> PublicationSampleAssembler : toDomain(publicationSampleDM)
+    activate PublicationSampleAssembler
+
+    PublicationSampleAssembler -> publicationSampleDM : getPubSampleId()
+    activate publicationSampleDM
+    publicationSampleDM --> PublicationSampleAssembler : pubSampleId
+    deactivate publicationSampleDM
+
+    PublicationSampleAssembler -> publicationSampleDM : getBdId()
+    activate publicationSampleDM
+    publicationSampleDM --> PublicationSampleAssembler : bibliographicalDataId
+    deactivate publicationSampleDM
+
+    PublicationSampleAssembler -> publicationSampleDM : getOwnerId()
+    activate publicationSampleDM
+    publicationSampleDM --> PublicationSampleAssembler : userId
+    deactivate publicationSampleDM
+
+    PublicationSampleAssembler -> publicationSampleDM : getPublicationStatus()
+    activate publicationSampleDM
+    publicationSampleDM --> PublicationSampleAssembler : publicationStatus
+    deactivate publicationSampleDM
+
+    PublicationSampleAssembler -> publicationSampleDM : getEditionId()
+    activate publicationSampleDM
+    publicationSampleDM --> PublicationSampleAssembler : editionId
+    deactivate publicationSampleDM
+
+    PublicationSampleAssembler -> publicationSampleDM : getCondition()
+    activate publicationSampleDM
+    publicationSampleDM --> PublicationSampleAssembler : condition
+    deactivate publicationSampleDM
+
+    PublicationSampleAssembler -> PublicationSampleFactory : create(pubSampleId, bibliographicalDataId,\nuserId, publicationStatus, editionId, condition)
+    activate PublicationSampleFactory
+    PublicationSampleFactory -->> PublicationSample ** : <<create>>
+    PublicationSampleFactory --> PublicationSampleAssembler : publicationSample
+    deactivate PublicationSampleFactory
+
+    PublicationSampleAssembler --> PublicationSampleRepo : publicationSample
+    deactivate PublicationSampleAssembler
+
+    PublicationSampleRepo --> Service : publicationSample
+    deactivate PublicationSampleRepo
+
+    Service -> PublicationSample : addToCollection(collectionId)
+    activate PublicationSample
+    PublicationSample --> Service : true
+    deactivate PublicationSample
+
+    Service -> PublicationSampleRepo : save(publicationSample)
+    activate PublicationSampleRepo
+
+    PublicationSampleRepo -> PublicationSampleAssembler : toDM(publicationSample)
+    activate PublicationSampleAssembler
+    PublicationSampleAssembler -->> publicationSampleDM ** : <<create>>
+    PublicationSampleAssembler --> PublicationSampleRepo : publicationSampleDM
+    deactivate PublicationSampleAssembler
+
+    PublicationSampleRepo -> PublicationSampleRepoJPA : save(publicationSampleDM)
+    activate PublicationSampleRepoJPA
+
+    PublicationSampleRepoJPA -> DB : UPDATE publication_sample SET ...
+    activate DB
+    DB --> PublicationSampleRepoJPA : data
+    deactivate DB
+
+    PublicationSampleRepoJPA -->> persistedPublicationSampleDM ** : <<create>>
+    PublicationSampleRepoJPA --> PublicationSampleRepo : persistedPublicationSampleDM
+    deactivate PublicationSampleRepoJPA
+
+    PublicationSampleRepo -> PublicationSampleAssembler : toDomain(persistedPublicationSampleDM)
+    activate PublicationSampleAssembler
+
+    PublicationSampleAssembler -> persistedPublicationSampleDM : getPubSampleId()
+    activate persistedPublicationSampleDM
+    persistedPublicationSampleDM --> PublicationSampleAssembler : pubSampleId
+    deactivate persistedPublicationSampleDM
+
+    PublicationSampleAssembler -> persistedPublicationSampleDM : getBdId()
+    activate persistedPublicationSampleDM
+    persistedPublicationSampleDM --> PublicationSampleAssembler : bibliographicalDataId
+    deactivate persistedPublicationSampleDM
+
+    PublicationSampleAssembler -> persistedPublicationSampleDM : getOwnerId()
+    activate persistedPublicationSampleDM
+    persistedPublicationSampleDM --> PublicationSampleAssembler : userId
+    deactivate persistedPublicationSampleDM
+
+    PublicationSampleAssembler -> persistedPublicationSampleDM : getPublicationStatus()
+    activate persistedPublicationSampleDM
+    persistedPublicationSampleDM --> PublicationSampleAssembler : publicationStatus
+    deactivate persistedPublicationSampleDM
+
+    PublicationSampleAssembler -> persistedPublicationSampleDM : getEditionId()
+    activate persistedPublicationSampleDM
+    persistedPublicationSampleDM --> PublicationSampleAssembler : editionId
+    deactivate persistedPublicationSampleDM
+
+    PublicationSampleAssembler -> persistedPublicationSampleDM : getCondition()
+    activate persistedPublicationSampleDM
+    persistedPublicationSampleDM --> PublicationSampleAssembler : condition
+    deactivate persistedPublicationSampleDM
+
+    PublicationSampleAssembler -> PublicationSampleFactory : create(pubSampleId, bibliographicalDataId,\nuserId, publicationStatus, editionId, condition)
+    activate PublicationSampleFactory
+    PublicationSampleFactory -->> persistedPublicationSample ** : <<create>>
+    PublicationSampleFactory --> PublicationSampleAssembler : persistedPublicationSample
+    deactivate PublicationSampleFactory
+
+    PublicationSampleAssembler --> PublicationSampleRepo : persistedPublicationSample
+    deactivate PublicationSampleAssembler
+
+    PublicationSampleRepo --> Service : persistedPublicationSample
+    deactivate PublicationSampleRepo
+
+    Service -> Service : persistedPublicationSamples.add(persistedPublicationSample)
+
+end
+
+@enduml
