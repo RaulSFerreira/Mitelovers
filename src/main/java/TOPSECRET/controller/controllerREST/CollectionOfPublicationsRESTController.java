@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.hateoas.Link;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -119,6 +120,19 @@ public class CollectionOfPublicationsRESTController {
     }
 
     /**
+     * Returns the allowed HTTP methods for the {@code /} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to POST, OPTIONS
+     */
+    @RequestMapping(value = "/", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsRoot() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.POST,
+                        HttpMethod.OPTIONS)
+                .build();
+    }
+
+    /**
      * Makes the specified collection of publications permanently public.
      *
      * <p>Delegates the operation to {@link CollectionOfPublicationsService}, then retrieves
@@ -175,6 +189,19 @@ public class CollectionOfPublicationsRESTController {
     }
 
     /**
+     * Returns the allowed HTTP methods for the {@code /{collectionId}/make-public} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to PATCH, OPTIONS
+     */
+    @RequestMapping(value = "/{collectionId}/make-public", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsMakePublic() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.PATCH,
+                        HttpMethod.OPTIONS)
+                .build();
+    }
+
+    /**
      * Changes the visibility of a specified collection of publications to private.
      *
      * <p>Requires the requesting user to be authorized for this operation (e.g., the owner of the collection).
@@ -225,6 +252,19 @@ public class CollectionOfPublicationsRESTController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * Returns the allowed HTTP methods for the {@code /{collectionId}/make-private} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to PATCH, OPTIONS
+     */
+    @RequestMapping(value = "/{collectionId}/make-private", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsMakePrivate() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.PATCH,
+                        HttpMethod.OPTIONS)
+                .build();
     }
 
     /**
@@ -289,6 +329,19 @@ public class CollectionOfPublicationsRESTController {
     }
 
     /**
+     * Returns the allowed HTTP methods for the {@code /{collectionId}/make-public-until} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to PATCH, OPTIONS
+     */
+    @RequestMapping(value = "/{collectionId}/make-public-until", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsMakePublicUntil() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.PATCH,
+                        HttpMethod.OPTIONS)
+                .build();
+    }
+
+    /**
      * Retrieves all currently public collections associated with a given genre,
      * enriched with a self-link per collection and public HATEOAS navigational links.
      *
@@ -347,6 +400,19 @@ public class CollectionOfPublicationsRESTController {
 
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * Returns the allowed HTTP methods for the {@code /public/genre/{genreId}} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     */
+    @RequestMapping(value = "/public/genre/{genreId}", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsPublicByGenre() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.GET,
+                        HttpMethod.OPTIONS)
+                .build();
     }
 
     /**
@@ -414,6 +480,19 @@ public class CollectionOfPublicationsRESTController {
     }
 
     /**
+     * Returns the allowed HTTP methods for the {@code /owner} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     */
+    @RequestMapping(value = "/owner", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsOwner() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.GET,
+                        HttpMethod.OPTIONS)
+                .build();
+    }
+
+    /**
      * Retrieves a collection of publications by its unique identifier.
      *
      * <p>This endpoint retrieves the requested {@link CollectionOfPublications},
@@ -453,6 +532,19 @@ public class CollectionOfPublicationsRESTController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * Returns the allowed HTTP methods for the {@code /{collectionId}} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     */
+    @RequestMapping(value = "/{collectionId}", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsById() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.GET,
+                        HttpMethod.OPTIONS)
+                .build();
     }
 
     /**
@@ -504,6 +596,19 @@ public class CollectionOfPublicationsRESTController {
 
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * Returns the allowed HTTP methods for the {@code /public/all} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     */
+    @RequestMapping(value = "/public/all", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsPublicAll() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.GET,
+                        HttpMethod.OPTIONS)
+                .build();
     }
 
     /**
@@ -569,5 +674,18 @@ public class CollectionOfPublicationsRESTController {
 
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * Returns the allowed HTTP methods for the {@code /admin/all} endpoint.
+     *
+     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     */
+    @RequestMapping(value = "/admin/all", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsAdminAll() {
+        return ResponseEntity.ok()
+                .allow(HttpMethod.GET,
+                        HttpMethod.OPTIONS)
+                .build();
     }
 }

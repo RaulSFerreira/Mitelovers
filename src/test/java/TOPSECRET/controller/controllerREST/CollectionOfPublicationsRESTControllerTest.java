@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.hateoas.Link;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -1547,5 +1548,117 @@ class CollectionOfPublicationsRESTControllerTest {
 
             assertNull(response.getBody());
         }
+    }
+
+    // -------------------------------------------------------------------------
+// OPTIONS
+// -------------------------------------------------------------------------
+
+    @Test
+    void optionsRoot_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsRoot();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.POST));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsById_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsById();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsMakePublic_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsMakePublic();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsMakePrivate_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsMakePrivate();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsMakePublicUntil_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsMakePublicUntil();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsPublicByGenre_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsPublicByGenre();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsOwner_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsOwner();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsPublicAll_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsPublicAll();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+    @Test
+    void optionsAdminAll_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsAdminAll();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
     }
 }
