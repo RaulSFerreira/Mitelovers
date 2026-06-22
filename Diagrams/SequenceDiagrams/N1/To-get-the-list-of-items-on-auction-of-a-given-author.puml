@@ -3,15 +3,12 @@
 hide footbox
 title To get the list of items on auction of a given author
 
-actor Buyer
-participant ":System" as System
+participant ":MiteLovers" as System
 
-Buyer -> System : **1** I want to get the list of items on auction of a given author
-activate Buyer
+[o-> System : **1** I want to get the list of items on auction of a given author
 activate System
-Buyer <-- System : **2** Which author? Please select!
-Buyer -> System : **3** author
-System --> Buyer : **4** List of items on direct sale
+[o<-- System : **2** Which author? Please select!
+[o-> System : **3** author
+[o<-- System : **4** List of items on auction
 deactivate System
-deactivate Buyer
 @enduml
