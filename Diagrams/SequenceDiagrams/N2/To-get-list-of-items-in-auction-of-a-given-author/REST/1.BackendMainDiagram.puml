@@ -1,0 +1,81 @@
+@startuml
+hide footbox
+autonumber
+title To get the list of items in auction of a given author
+
+participant ":AuthorRESTController" as authorCtrl
+participant ":AuthorService" as authorService
+participant "result \n:List<AuthorDTO>" as authorsDTO
+
+participant ":ListingRESTController" as listingCtrl
+participant ":ListingService" as listingService
+participant ":AuthorMapper" as authorMapper
+
+
+'--- OPTIONS AUTHOR----
+[o-> authorCtrl : OPTIONS /authors
+activate authorCtrl
+[o<-- authorCtrl : 200 OK \n Allow: GET, OPTIONS
+deactivate authorCtrl
+
+'--- GET ALL AUTHORS ----
+[o-> authorCtrl : GET /authors
+activate authorCtrl
+authorCtrl -> authorService : findAll()
+activate authorService
+authorService --> authorCtrl : authors
+deactivate authorService
+
+authorCtrl --> authorsDTO ** : <<create>>
+
+ref over authorCtrl
+    [[toAuthorDTO]]
+end ref
+
+[o<-- authorCtrl : result
+deactivate authorCtrl
+
+'--- GET ALL AUCTIONS BY AUTHOR
+
+' --- OPTIONS LISTING
+[o-> listingCtrl : OPTIONS /listings
+activate listingCtrl
+[o<-- listingCtrl : 200 ok \n Allow: GET, OPTIONS
+deactivate listingCtrl
+
+
+' --- GET LISTING BY AUTHOR
+[o-> listingCtrl : GET /listings?authorId={authorId}
+activate listingCtrl
+
+listingCtrl -> authorMapper : toAuthorId(authorId)
+activate authorMapper
+authorMapper --> listingCtrl : id
+deactivate authorMapper
+
+
+listingCtrl -> listingService : findAll ( id )
+
+ref over listingService
+    [[find All Listings Filtered by Author]]
+end ref
+
+activate listingService
+listingService --> listingCtrl : listings
+deactivate listingService
+
+loop for each listing in listings
+    ref over listingCtrl
+        [[Convert Into ListingDetailsDTO]]
+    end ref
+end loop
+
+
+
+[o<-- listingCtrl : allDTO
+deactivate listingCtrl
+
+
+
+
+@enduml
