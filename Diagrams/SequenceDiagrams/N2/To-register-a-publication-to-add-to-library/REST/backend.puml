@@ -1,0 +1,162 @@
+@startuml
+autonumber
+hide footbox
+title As a User, I want to register a new publication in the system
+
+participant ":PublicationSampleRESTController" as Ctrl
+participant ":PublicationSampleMapper" as Mapper
+participant ":PublicationSampleService" as Service
+participant ":IUserRepository" as UserRepo
+participant ":IPublicationSampleAuthorizationPolicy" as Policy
+participant ":PublicationSampleFactory" as Factory
+participant "created: PublicationSample" as created
+participant ":IPublicationSampleRepository" as PubRepo
+participant ":BibliographicalDataService" as BDService
+participant "bd: BibliographicalData" as bd
+participant ":EditionService" as EditionService
+participant "edition: Edition" as edition
+participant ":AuthorService" as AuthorService
+participant "authors: List<Author>" as authors
+participant ":GenreService" as GenreService
+participant "genres: List<Genre>" as genres
+participant ":UserService" as UserService
+participant "owner: User" as owner
+participant ":PublicationSampleLinkProvider" as LinkProvider
+participant "result: PublicationDTO" as result
+
+[o-> Ctrl : OPTIONS /publicationSamples
+activate Ctrl
+[o<-- Ctrl : 200 OK\n Allow: GET, POST, OPTIONS
+deactivate Ctrl
+
+[o-> Ctrl : POST /publicationSamples?userId={userId}\n body: RegisterPublicationSampleDTO
+activate Ctrl
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Ctrl : id: UserId
+deactivate Mapper
+
+Ctrl -> Mapper : toBdId(registerPublicationSampleDTO.bibliographicalDataId())
+activate Mapper
+Mapper --> Ctrl : bdId: BibliographicalDataId
+deactivate Mapper
+
+Ctrl -> Mapper : toEditionId(registerPublicationSampleDTO.editionId())
+activate Mapper
+Mapper --> Ctrl : editionId: EditionId
+deactivate Mapper
+
+Ctrl -> Mapper : toCondition(registerPublicationSampleDTO.condition())
+activate Mapper
+Mapper --> Ctrl : condition: Condition
+deactivate Mapper
+
+Ctrl -> Service : createAndSave(bdId, id, editionId, condition)
+activate Service
+
+Service -> UserRepo : findByID(id)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = ?
+UserRepo <--o] : data
+UserRepo --> Service : user
+deactivate UserRepo
+
+alt user not found
+    Service --> Ctrl : EntityNotFoundException
+    [o<-- Ctrl : 404 Not Found
+end
+
+Service -> Policy : canCreatePublicationSample(user)
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+alt not allowed
+    Service --> Ctrl : AccessDeniedException
+    [o<-- Ctrl : 403 Forbidden
+end
+
+Service -> Factory : create(bdId, id, editionId, condition)
+activate Factory
+Factory -->> created ** : <<create>>
+Factory --> Service : created
+deactivate Factory
+
+Service -> PubRepo : existsById(created.id())
+activate PubRepo
+PubRepo --> Service : boolean
+deactivate PubRepo
+
+alt already exists
+    Service --> Ctrl : InstanceAlreadyExistsException
+    [o<-- Ctrl : 409 Conflict
+end
+
+Service -> PubRepo : save(created)
+activate PubRepo
+PubRepo ->o] : INSERT INTO publication_sample ...
+PubRepo <--o] : data
+PubRepo --> Service : pbSample
+deactivate PubRepo
+
+Service --> Ctrl : pbSample
+deactivate Service
+
+Ctrl -> BDService : findById(pbSample.getBibliographicalDataID())
+activate BDService
+BDService -->> bd ** : <<create>>
+BDService --> Ctrl : bd
+deactivate BDService
+
+Ctrl -> EditionService : findById(pbSample.getEditionID())
+activate EditionService
+EditionService -->> edition ** : <<create>>
+EditionService --> Ctrl : edition
+deactivate EditionService
+
+Ctrl -> AuthorService : findById(authorId) [for each author in bd]
+activate AuthorService
+AuthorService -->> authors ** : <<create>>
+AuthorService --> Ctrl : authors
+deactivate AuthorService
+
+Ctrl -> GenreService : findById(genreId) [for each genre in bd]
+activate GenreService
+GenreService -->> genres ** : <<create>>
+GenreService --> Ctrl : genres
+deactivate GenreService
+
+Ctrl -> UserService : findByID(pbSample.getOwnerID())
+activate UserService
+UserService -->> owner ** : <<create>>
+UserService --> Ctrl : owner
+deactivate UserService
+
+Ctrl -> Mapper : toPublicationDTO(pbSample, bd, edition, authors, genres, owner)
+activate Mapper
+Mapper -->> result ** : <<create>>
+Mapper --> Ctrl : result
+deactivate Mapper
+
+Ctrl -> Ctrl : links.add(linkTo(methodOn(Ctrl).findById(pbSample.id().getID())).withSelfRel())
+
+Ctrl -> LinkProvider : getPublicLinks()
+activate LinkProvider
+LinkProvider --> Ctrl : publicLinks
+deactivate LinkProvider
+
+Ctrl -> Ctrl : links.addAll(publicLinks)
+
+Ctrl -> LinkProvider : getOwnerLinks(id)
+activate LinkProvider
+LinkProvider --> Ctrl : ownerLinks
+deactivate LinkProvider
+
+Ctrl -> Ctrl : links.addAll(ownerLinks)
+Ctrl -> Ctrl : links.forEach(result::add)
+
+[o<-- Ctrl : 201 CREATED\n body: result
+deactivate Ctrl
+
+@enduml

@@ -1,0 +1,114 @@
+@startuml
+
+hide circle
+title To Register a New Publication
+
+class UI
+
+class ToRegisterNewPublicationCtrl {
+    +register(bibliographicalDataId: BibliographicalDataId, userId: UserId,
+    editionId: EditionId, condition: Condition): PublicationSample
+}
+
+interface IUserRepository {
+    +findByID(userId: UserId): Optional<User>
+}
+
+interface IUserRepositoryJpa {
+    +findByUserName(username: String): Optional<UserDM>
+}
+
+class UserRepositoryJpaImpl {
+}
+
+class UserDM {
+    +getId(): UserId
+}
+
+class IPublicationSampleAuthorizationPolicy {
+    +canCreatePublicationSample(user: User): boolean
+}
+
+class PublicationSampleService {
+    +createAndSave(bibliographicalDataId: BibliographicalDataId, userId: UserId,
+    editionId: EditionId, condition: Condition): PublicationSample
+}
+
+class PublicationSample {
+    -publicationSampleId: PublicationSampleId
+    -bibliographicalDataId: BibliographicalDataId
+    -ownerId: UserId
+    -editionId: EditionId
+    -libraryId: LibraryId
+    -collectionOfPublicationsId: CollectionOfPublicationsId
+    -publicationStatus: PublicationStatus
+    -condition: Condition
+}
+
+class PublicationSampleFactory <<factory>> {
+    +create(bibliographicalDataId: BibliographicalDataId, userId: UserId,
+    editionId: EditionId, condition: Condition): PublicationSample
+}
+
+interface IPublicationSampleRepository {
+    +save(publicationSample: PublicationSample): PublicationSample
+    +existsById(publicationSampleId: PublicationSampleId): boolean
+}
+
+class PublicationSampleRepositoryJpaImpl {
+}
+
+interface IPublicationSampleRepositoryJpa {
+    +save(publicationSampleDM: PublicationSampleDM): PublicationSampleDM
+    +existsById(publicationSampleId: PublicationSampleId): boolean
+}
+
+class PublicationSampleAssembler {
+    +toDM(publicationSample: PublicationSample): PublicationSampleDM
+    +toDomain(publicationSampleDM: PublicationSampleDM): PublicationSample
+}
+
+class PublicationSampleDM {
+    -publicationSampleId: PublicationSampleId
+    -bibliographicalDataId: BibliographicalDataId
+    -ownerId: UserId
+    -editionId: EditionId
+    -libraryId: LibraryId
+    -collectionOfPublicationsId: CollectionOfPublicationsId
+    -publicationStatus: PublicationStatus
+    -condition: Condition
+}
+
+rectangle Database {
+}
+
+' =============
+' Relationships
+' =============
+
+UI "1" ..> "1" ToRegisterNewPublicationCtrl : uses
+
+ToRegisterNewPublicationCtrl "1" ..> "1" PublicationSampleService : delegates to
+ToRegisterNewPublicationCtrl "1" ..> "1" IUserRepository : uses
+
+PublicationSampleService "1" ..> "1" IUserRepository : uses
+PublicationSampleService "1" ..> "1" IPublicationSampleAuthorizationPolicy : uses
+PublicationSampleService "1" ..> "1" IPublicationSampleRepository : uses
+PublicationSampleService "1" ..> "1" PublicationSampleFactory : uses
+
+UserRepositoryJpaImpl "1" ..|> "1" IUserRepository : implements
+UserRepositoryJpaImpl "1" ..> "1" IUserRepositoryJpa : uses
+IUserRepositoryJpa "1" ..> "0..1" UserDM : returns
+IUserRepositoryJpa "1" ..> "1" Database : queries
+
+PublicationSampleRepositoryJpaImpl "1" ..|> "1" IPublicationSampleRepository : implements
+PublicationSampleRepositoryJpaImpl "1" ..> "1" IPublicationSampleRepositoryJpa : uses
+PublicationSampleRepositoryJpaImpl "1" ..> "1" PublicationSampleAssembler : uses
+IPublicationSampleRepositoryJpa "1" ..> "0..1" PublicationSampleDM : returns
+IPublicationSampleRepositoryJpa "1" ..> "1" Database : queries
+
+PublicationSampleAssembler "1" ..> "1" PublicationSampleDM : reads
+PublicationSampleAssembler "1" ..> "1" PublicationSampleFactory : uses
+PublicationSampleFactory "1" ..> "1" PublicationSample : creates
+
+@enduml

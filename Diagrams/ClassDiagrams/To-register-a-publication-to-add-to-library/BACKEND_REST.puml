@@ -1,0 +1,160 @@
+@startuml
+title As a User, I want to register a new publication in the system
+
+skinparam linetype ortho
+
+' ─────────────────────────────────────────
+'  Infrastructure (outermost ring)
+' ─────────────────────────────────────────
+package "Infrastructure" {
+
+    package "Persistence" {
+        interface IPublicationSampleRepositoryJpa {
+            + save(publicationSampleDM: PublicationSampleDM): PublicationSampleDM
+            + existsById(publicationSampleId: PublicationSampleId): boolean
+        }
+
+        interface IUserRepositoryJPA {
+            + findByUserName(username: String): Optional<UserDM>
+        }
+
+        class PublicationSampleDM {
+            + id(): PublicationSampleId
+            + getBibliographicalDataID(): BibliographicalDataId
+            + getOwnerID(): UserId
+            + getEditionID(): EditionId
+            + getLibraryID(): LibraryId
+            + getCollecOfPubID(): CollecOfPubId
+            + getPublicationStatus(): PublicationStatus
+            + getCondition(): Condition
+        }
+
+        class UserDM {
+            + getId(): UserId
+        }
+    }
+}
+
+' ─────────────────────────────────────────
+'  Interface Adapters
+' ─────────────────────────────────────────
+package "Interface Adapters" {
+
+    package "Controllers" {
+        class PublicationSampleRESTController {
+            + createPublicationSample(registerPublicationSampleDTO: RegisterPublicationSampleDTO, userId: String): ResponseEntity<PublicationDTO>
+            + optionsRoot(): ResponseEntity<Void>
+        }
+
+        class PublicationSampleMapper {
+            + toUserId(userId: String): UserId
+            + toBdId(bibliographicalDataId: String): BibliographicalDataId
+            + toEditionId(editionId: String): EditionId
+            + toCondition(condition: String): Condition
+            + toPublicationDTO(pbSample: PublicationSample, bd: BibliographicalData, edition: Edition, authors: List<Author>, genres: List<Genre>, owner: User): PublicationDTO
+        }
+
+        class PublicationSampleLinkProvider {
+            + getPublicLinks(): List<Link>
+            + getOwnerLinks(userId: UserId): List<Link>
+        }
+
+        class RegisterPublicationSampleDTO {
+            + bibliographicalDataId(): String
+            + editionId(): String
+            + condition(): String
+        }
+
+        class PublicationDTO {
+        }
+    }
+
+    package "Repositories" {
+        class PublicationSampleRepositoryJpaImpl {
+        }
+
+        class UserRepositoryJpaImpl {
+        }
+
+        class PublicationSampleAssembler {
+            + toDM(publicationSample: PublicationSample): PublicationSampleDM
+            + toDomain(publicationSampleDM: PublicationSampleDM): PublicationSample
+        }
+    }
+}
+
+' ─────────────────────────────────────────
+'  Application Services
+' ─────────────────────────────────────────
+package "Application Services" {
+    class PublicationSampleService {
+        + createAndSave(bibliographicalDataId: BibliographicalDataId, userId: UserId, editionId: EditionId, condition: Condition): PublicationSample
+    }
+}
+
+' ─────────────────────────────────────────
+'  Domain (innermost ring)
+' ─────────────────────────────────────────
+package "Domain" {
+
+    package "Aggregates" {
+        class PublicationSample {
+            + id(): PublicationSampleId
+        }
+    }
+
+    package "Factories" {
+        class PublicationSampleFactory <<factory>> {
+            + create(bibliographicalDataId: BibliographicalDataId, userId: UserId, editionId: EditionId, condition: Condition): PublicationSample
+        }
+    }
+
+    package "Services" {
+        interface IPublicationSampleAuthorizationPolicy {
+            + canCreatePublicationSample(user: User): boolean
+        }
+    }
+
+    package "IRepositories" {
+        interface IUserRepository {
+            + findByID(userId: UserId): Optional<User>
+        }
+
+        interface IPublicationSampleRepository {
+            + save(publicationSample: PublicationSample): PublicationSample
+            + existsById(publicationSampleId: PublicationSampleId): boolean
+        }
+    }
+}
+
+' ─────────────────────────────────────────
+'  Relationships
+' ─────────────────────────────────────────
+PublicationSampleRESTController "1" ..> "1" PublicationSampleService : uses
+PublicationSampleRESTController "1" ..> "1" PublicationSampleMapper : uses
+PublicationSampleRESTController "1" ..> "1" PublicationSampleLinkProvider : uses
+PublicationSampleRESTController "1" ..> "0..1" PublicationDTO : returns
+
+PublicationSampleService "1" ..> "1" IUserRepository : uses
+PublicationSampleService "1" ..> "1" IPublicationSampleAuthorizationPolicy : uses
+PublicationSampleService "1" ..> "1" IPublicationSampleRepository : uses
+PublicationSampleService "1" ..> "1" PublicationSampleFactory : uses
+
+PublicationSampleMapper "1" ..> "1" PublicationSample : reads
+PublicationSampleMapper "1" ..> "1" PublicationDTO : creates
+
+UserRepositoryJpaImpl "1" ..|> "1" IUserRepository : implements
+UserRepositoryJpaImpl "1" ..> "1" IUserRepositoryJPA : uses
+IUserRepositoryJPA "1" ..> "0..1" UserDM : returns
+
+PublicationSampleRepositoryJpaImpl "1" ..|> "1" IPublicationSampleRepository : implements
+PublicationSampleRepositoryJpaImpl "1" ..> "1" IPublicationSampleRepositoryJpa : uses
+PublicationSampleRepositoryJpaImpl "1" ..> "1" PublicationSampleAssembler : uses
+
+IPublicationSampleRepositoryJpa "1" ..> "0..1" PublicationSampleDM : returns
+
+PublicationSampleAssembler "1" ..> "1" PublicationSampleDM : reads
+PublicationSampleAssembler "1" ..> "1" PublicationSampleFactory : uses
+PublicationSampleFactory "1" ..> "1" PublicationSample : creates
+
+@enduml

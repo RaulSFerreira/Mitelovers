@@ -1,0 +1,103 @@
+@startuml
+autonumber
+hide footbox
+title As a User, I want to register a new publication in the system (Main)
+
+participant ":PublicationSampleRESTController" as Ctrl
+participant ":PublicationSampleMapper" as Mapper
+participant ":PublicationSampleService" as Service
+participant ":IUserRepository" as UserRepo
+participant ":IPublicationSampleAuthorizationPolicy" as Policy
+participant ":PublicationSampleFactory" as Factory
+participant "created: PublicationSample" as created
+participant ":IPublicationSampleRepository" as PubRepo
+participant ":PublicationSampleLinkProvider" as LinkProvider
+participant "result: PublicationDTO" as result
+
+[o-> Ctrl : OPTIONS /publicationSamples
+activate Ctrl
+[o<-- Ctrl : 200 OK\n Allow: GET, POST, OPTIONS
+deactivate Ctrl
+
+[o-> Ctrl : POST /publicationSamples?userId={userId}\n body: RegisterPublicationSampleDTO
+activate Ctrl
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Ctrl : id: UserId
+deactivate Mapper
+
+Ctrl -> Mapper : toBdId(registerPublicationSampleDTO.bibliographicalDataId())
+activate Mapper
+Mapper --> Ctrl : bdId: BibliographicalDataId
+deactivate Mapper
+
+Ctrl -> Mapper : toEditionId(registerPublicationSampleDTO.editionId())
+activate Mapper
+Mapper --> Ctrl : editionId: EditionId
+deactivate Mapper
+
+Ctrl -> Mapper : toCondition(registerPublicationSampleDTO.condition())
+activate Mapper
+Mapper --> Ctrl : condition: Condition
+deactivate Mapper
+
+Ctrl -> Service : createAndSave(bdId, id, editionId, condition)
+activate Service
+
+Service -> UserRepo : findByID(id)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = ?
+UserRepo <--o] : data
+UserRepo --> Service : user
+deactivate UserRepo
+
+alt user not found
+    Service --> Ctrl : EntityNotFoundException
+    [o<-- Ctrl : 404 Not Found
+end
+
+Service -> Policy : canCreatePublicationSample(user)
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+alt not allowed
+    Service --> Ctrl : AccessDeniedException
+    [o<-- Ctrl : 403 Forbidden
+end
+
+Service -> Factory : create(bdId, id, editionId, condition)
+activate Factory
+Factory -->> created ** : <<create>>
+Factory --> Service : created
+deactivate Factory
+
+Service -> PubRepo : existsById(created.id())
+activate PubRepo
+PubRepo --> Service : boolean
+deactivate PubRepo
+
+alt already exists
+    Service --> Ctrl : InstanceAlreadyExistsException
+    [o<-- Ctrl : 409 Conflict
+end
+
+Service -> PubRepo : save(created)
+activate PubRepo
+PubRepo ->o] : INSERT INTO publication_sample ...
+PubRepo <--o] : data
+PubRepo --> Service : pbSample
+deactivate PubRepo
+
+Service --> Ctrl : pbSample
+deactivate Service
+
+ref over Ctrl, Mapper, LinkProvider
+[[2_BackendBuildResponse.puml Build Response]]
+end ref
+
+[o<-- Ctrl : 201 CREATED\n body: result
+deactivate Ctrl
+
+@enduml
