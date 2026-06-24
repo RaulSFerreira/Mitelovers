@@ -20,6 +20,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+
 import org.springframework.security.access.AccessDeniedException;
 
 import javax.management.InstanceNotFoundException;
@@ -122,14 +126,39 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to POST, OPTIONS
+     * <p>{@code OPTIONS} is always included. {@code POST} is included only if the
+     * requesting user is authorized to create a collection of publications.</p>
+     *
+     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
+     * {@code 404 Not Found} if the user does not exist;
+     * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsRoot() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.POST,
-                        HttpMethod.OPTIONS)
-                .build();
+    public ResponseEntity<Void> optionsRoot(@RequestParam(required = false) String userId) {
+
+        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+
+        try {
+            if (userId != null) {
+                UserId userIdVO = CollectionOfPublicationsMapper.toUserId(userId);
+
+                if (collectionService.canCreateCollection(userIdVO)) {
+                    allowedMethods.add(HttpMethod.POST);
+                }
+            }
+
+            return ResponseEntity.ok()
+                    .allow(allowedMethods.toArray(new HttpMethod[0]))
+                    .build();
+
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**
@@ -191,14 +220,39 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /{collectionId}/make-public} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to PATCH, OPTIONS
+     * <p>{@code OPTIONS} is always included. {@code PATCH} is included only if the
+     * requesting user is authorized to share a collection of publications.</p>
+     *
+     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
+     * {@code 404 Not Found} if the user does not exist;
+     * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/{collectionId}/make-public", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsMakePublic() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.PATCH,
-                        HttpMethod.OPTIONS)
-                .build();
+    public ResponseEntity<Void> optionsMakePublic(@RequestParam(required = false) String userId) {
+
+        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+
+        try {
+            if (userId != null) {
+                UserId userIdVO = CollectionOfPublicationsMapper.toUserId(userId);
+
+                if (collectionService.canShareCollection(userIdVO)) {
+                    allowedMethods.add(HttpMethod.PATCH);
+                }
+            }
+
+            return ResponseEntity.ok()
+                    .allow(allowedMethods.toArray(new HttpMethod[0]))
+                    .build();
+
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**
@@ -257,14 +311,39 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /{collectionId}/make-private} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to PATCH, OPTIONS
+     * <p>{@code OPTIONS} is always included. {@code PATCH} is included only if the
+     * requesting user is authorized to share a collection of publications.</p>
+     *
+     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
+     * {@code 404 Not Found} if the user does not exist;
+     * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/{collectionId}/make-private", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsMakePrivate() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.PATCH,
-                        HttpMethod.OPTIONS)
-                .build();
+    public ResponseEntity<Void> optionsMakePrivate(@RequestParam(required = false) String userId) {
+
+        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+
+        try {
+            if (userId != null) {
+                UserId userIdVO = CollectionOfPublicationsMapper.toUserId(userId);
+
+                if (collectionService.canShareCollection(userIdVO)) {
+                    allowedMethods.add(HttpMethod.PATCH);
+                }
+            }
+
+            return ResponseEntity.ok()
+                    .allow(allowedMethods.toArray(new HttpMethod[0]))
+                    .build();
+
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**
@@ -331,14 +410,39 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /{collectionId}/make-public-until} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to PATCH, OPTIONS
+     * <p>{@code OPTIONS} is always included. {@code PATCH} is included only if the
+     * requesting user is authorized to make a collection public until a specified date.</p>
+     *
+     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
+     * {@code 404 Not Found} if the user does not exist;
+     * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/{collectionId}/make-public-until", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsMakePublicUntil() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.PATCH,
-                        HttpMethod.OPTIONS)
-                .build();
+    public ResponseEntity<Void> optionsMakePublicUntil(@RequestParam(required = false) String userId) {
+
+        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+
+        try {
+            if (userId != null) {
+                UserId userIdVO = CollectionOfPublicationsMapper.toUserId(userId);
+
+                if (collectionService.canMakeCollectionPublicUntil(userIdVO)) {
+                    allowedMethods.add(HttpMethod.PATCH);
+                }
+            }
+
+            return ResponseEntity.ok()
+                    .allow(allowedMethods.toArray(new HttpMethod[0]))
+                    .build();
+
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**
@@ -679,13 +783,38 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /admin/all} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     * <p>{@code OPTIONS} is always included. {@code GET} is included only if the
+     * requesting user is authorized to view all collections.</p>
+     *
+     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
+     * {@code 404 Not Found} if the user does not exist;
+     * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/admin/all", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsAdminAll() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.GET,
-                        HttpMethod.OPTIONS)
-                .build();
+    public ResponseEntity<Void> optionsAdminAll(@RequestParam(required = false) String userId) {
+
+        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+
+        try {
+            if (userId != null) {
+                UserId userIdVO = CollectionOfPublicationsMapper.toUserId(userId);
+
+                if (collectionService.canViewAllCollections(userIdVO)) {
+                    allowedMethods.add(HttpMethod.GET);
+                }
+            }
+
+            return ResponseEntity.ok()
+                    .allow(allowedMethods.toArray(new HttpMethod[0]))
+                    .build();
+
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }
