@@ -418,6 +418,56 @@ public class CollectionOfPublicationsService {
     }
 
     /**
+     * Determines whether the given user is allowed to create a collection of publications.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to create a collection, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canCreateCollection(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canCreateCollectionOfPublications(user);
+    }
+
+    /**
+     * Determines whether the given user is allowed to share or modify the visibility
+     * of a collection of publications.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to share a collection, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canShareCollection(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canShareCollectionOfPublications(user);
+    }
+
+    /**
+     * Determines whether the given user is allowed to make a collection of publications
+     * public until a specified date.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to perform this operation, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canMakeCollectionPublicUntil(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canMakeCollectionPublicUntil(user);
+    }
+
+    /**
+     * Determines whether the given user is allowed to view all collections of publications.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to view all collections, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canViewAllCollections(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canViewAllCollections(user);
+    }
+
+    /**
      * Retrieves a {@link CollectionOfPublications} by its identifier, or throws if not found.
      *
      * <p>This is a private helper used internally to avoid repeating the Optional

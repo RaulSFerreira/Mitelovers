@@ -1114,4 +1114,172 @@ class CollectionOfPublicationsServiceTest {
         // ASSERT
         assertTrue(result.isEmpty());
     }
+
+// ==========================================================================
+// ------------------- CAN CREATE -------------------------------------------
+// ==========================================================================
+
+    @Test
+    void canCreateCollection_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canCreateCollectionOfPublications(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canCreateCollection(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canCreateCollection_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canCreateCollection(userIdDouble));
+    }
+
+    @Test
+    void canCreateCollection_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canCreateCollectionOfPublications(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canCreateCollection(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+// ==========================================================================
+// ------------------- CAN SHARE --------------------------------------------
+// ==========================================================================
+
+    @Test
+    void canShareCollection_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canShareCollectionOfPublications(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canShareCollection(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canShareCollection_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canShareCollection(userIdDouble));
+    }
+
+    @Test
+    void canShareCollection_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canShareCollectionOfPublications(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canShareCollection(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+// ==========================================================================
+// ------------------- CAN MAKE PUBLIC UNTIL --------------------------------
+// ==========================================================================
+
+    @Test
+    void canMakeCollectionPublicUntil_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canMakeCollectionPublicUntil(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canMakeCollectionPublicUntil(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canMakeCollectionPublicUntil_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canMakeCollectionPublicUntil(userIdDouble));
+    }
+
+    @Test
+    void canMakeCollectionPublicUntil_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canMakeCollectionPublicUntil(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canMakeCollectionPublicUntil(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+// ==========================================================================
+// ------------------- CAN VIEW ALL -----------------------------------------
+// ==========================================================================
+
+    @Test
+    void canViewAllCollections_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canViewAllCollections(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canViewAllCollections(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canViewAllCollections_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canViewAllCollections(userIdDouble));
+    }
+
+    @Test
+    void canViewAllCollections_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canViewAllCollections(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canViewAllCollections(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
 }
