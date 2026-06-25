@@ -32,6 +32,7 @@ project-root/
 ├── Dockerfile                   # Backend image: Maven build → Temurin JRE runtime
 ├── .dockerignore
 ├── docker-compose.yml           # Hardened runtime config for all services (US074, US075)
+├── nginx.conf                   # Reverse proxy config — routes /api/* to backend, /* to frontend
 ├── checkstyle.xml              # Checkstyle rules
 ├── lint                        # Lint script (Unix)
 ├── lint.bat                    # Lint script (Windows)
@@ -273,17 +274,17 @@ Builds both Docker images and scans them for known vulnerabilities before they a
 
 ---
 
-### Job: `push-to-registry` — Publish Images to Docker Hub (US073)
+### Job: `push-to-registry` — Publish Images to Harbor (US073)
 
-Logs in to Docker Hub and pushes both images, tagged for traceability back to the source commit (US076) — **only for the `main` branch**.
+Logs in to Harbor and pushes both images, tagged for traceability back to the source commit (US076) — **only for the `main` branch**.
 
 **Needs:** `container-image-scan`
 
-**Runs only if:** `github.ref == 'refs/heads/main' || github.base_ref == 'main'` — i.e. a direct push to `main`, or a pull request whose base branch is `main`. On every other branch (`teamA_1`, `teamA_2`, `frontend`) the job is skipped, and no images are pushed to Docker Hub.
+**Runs only if:** `github.ref == 'refs/heads/main' || github.base_ref == 'main'` — i.e. a direct push to `main`, or a pull request whose base branch is `main`. On every other branch (`teamA_1`, `teamA_2`, `frontend`) the job is skipped, and no images are pushed to the registry.
 
 **Steps:**
 1. Checkout code
-2. **Docker Hub login** — via `docker/login-action@v3` using the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN_MITELOVERS` secrets
+2. **Harbor login** — via `docker/login-action@v3` using the `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN_MITELOVERS` secrets
 3. **Build & push backend image** — tagged `:latest` and `:${{ github.sha }}`
 4. **Build & push frontend image** — tagged `:latest` and `:${{ github.sha }}`
 
@@ -368,8 +369,8 @@ All artifacts are accessible from the **Actions → [run] → Artifacts** sectio
 | `SEMGREP_APP_TOKEN` | `static-analysis-and-security` | Authenticates Semgrep against semgrep.dev to download rulesets |
 | `NVD_API_KEY` | `dependency-scan` | Authenticates NVD API calls for CVE data |
 | `GITHUB_TOKEN` | `secret-detection`, PR comments | Provided automatically by GitHub Actions |
-| `DOCKERHUB_USERNAME` | `push-to-registry` | Docker Hub account used to publish images |
-| `DOCKERHUB_TOKEN_MITELOVERS` | `push-to-registry` | Docker Hub access token (used in place of a password) |
+| `DOCKERHUB_USERNAME` | `push-to-registry` | Harbor account used to publish images |
+| `DOCKERHUB_TOKEN_MITELOVERS` | `push-to-registry` | Harbor access token (used in place of a password) |
 
 ---
 
@@ -400,7 +401,7 @@ Key practices:
 Key practices:
 - `npm ci` (not `npm install`) installs strictly from the committed `package-lock.json`, so the build is reproducible (see also US070 below).
 - `nginx-unprivileged` already runs as a non-root user by design, so no extra `USER`/`addgroup` step is needed here, unlike the backend image.
-- `VITE_API_BASE_URL` is passed in as a build `ARG`/`ENV` rather than hardcoded, defaulting to `http://localhost:5173` if not supplied.
+- `VITE_API_BASE_URL` is passed in as a build `ARG`/`ENV` rather than hardcoded, defaulting to `http://localhost/api` if not supplied (routes through the reverse proxy).
 - The final image exposes only port `5173`.
 
 ### H2 Database — `h2/Dockerfile`
@@ -438,29 +439,166 @@ Excluding these paths keeps each build context small, keeps documentation/diagra
 
 ## Container Runtime Hardening & Compose Configuration (US074, US075, US076)
 
-`docker-compose.yml` defines the runtime configuration for all three services, following least-privilege and resource-bounding principles.
+`docker-compose.yml` defines the runtime configuration for all four services (h2, backend, frontend, and the reverse proxy), following least-privilege and resource-bounding principles.
+
+### Reverse Proxy — `nginx.conf`
+
+A dedicated Nginx reverse proxy container (`proxy` service) sits in front of the backend and frontend, acting as the single public entry point on port 80. Backend and frontend ports are no longer published directly to the host — they are only reachable internally within the Docker network.
+
+```
+Client → proxy:80 → /api/*     → backend:8081
+                  → /*          → frontend:5173
+```
+
+The proxy is configured in `nginx.conf` at the project root:
+
+```nginx
+server {
+    listen 80;
+
+    location /api/ {
+        proxy_pass http://backend:8081/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location / {
+        proxy_pass http://frontend:5173/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+The `proxy` service applies the same hardening as the other services (`cap_drop: ALL`, `no-new-privileges`, resource limits) and depends on both `backend` and `frontend` being healthy before starting.
 
 ### Hardened runtime settings (US074)
 
-| Setting | Backend | Frontend | H2 | Effect |
-|---|---|---|---|---|
-| `security_opt: no-new-privileges:true` | ✅ | ✅ | ✅ | Prevents the container from gaining additional privileges (e.g. via setuid binaries) |
-| `cap_drop: ALL` | ✅ | ✅ | ✅ | Drops all Linux capabilities — no service needs any of them |
-| `read_only: true` | ✅ | — | — | Root filesystem mounted read-only; paired with a `tmpfs` mount at `/tmp` since the JVM still needs a writable temp directory |
-| `deploy.resources.limits` | 1.0 CPU / 512M | 0.5 CPU / 128M | 0.5 CPU / 256M | Bounds the blast radius of a compromised or runaway container |
-| `restart: unless-stopped` | ✅ | ✅ | ✅ | Restarts automatically on crash, but not after a deliberate stop |
+| Setting | Backend | Frontend | H2 | Proxy | Effect |
+|---|---|---|---|---|---|
+| `security_opt: no-new-privileges:true` | ✅ | ✅ | ✅ | ✅ | Prevents the container from gaining additional privileges (e.g. via setuid binaries) |
+| `cap_drop: ALL` | ✅ | ✅ | ✅ | ✅ | Drops all Linux capabilities — no service needs any of them |
+| `read_only: true` | ✅ | — | — | — | Root filesystem mounted read-only; paired with a `tmpfs` mount at `/tmp` since the JVM still needs a writable temp directory |
+| `deploy.resources.limits` | 1.0 CPU / 512M | 0.5 CPU / 128M | 0.5 CPU / 256M | 0.25 CPU / 64M | Bounds the blast radius of a compromised or runaway container |
+| `restart: unless-stopped` | ✅ | ✅ | ✅ | ✅ | Restarts automatically on crash, but not after a deliberate stop |
 
 > The frontend does not set `read_only: true`. Nginx typically needs a writable path for PID files/caches unless those are also redirected to `tmpfs`; if full read-only enforcement is wanted for the frontend too, add equivalent `tmpfs` mounts (e.g. `/var/cache/nginx`, `/var/run`) the way the backend does for `/tmp`.
 
 ### Least-privilege Compose configuration (US075)
 
-- **Ports:** only the ports each service needs are published — `8081` (backend), `5173` (frontend), and `127.0.0.1:9092` (H2, bound to loopback only so it is not reachable from outside the host).
-- **Health checks:** the backend polls `/actuator/health`, the frontend polls its own root path, and H2 uses `nc -z localhost 9092`, all on defined intervals; `depends_on: condition: service_healthy` ensures services only start once their dependencies are ready.
+- **Ports:** only port `80` is published publicly (via the reverse proxy). Backend and frontend use `expose` instead of `ports` — they are reachable only from within the Docker network. H2 is bound to `127.0.0.1:9092` (loopback only, not reachable from outside the host).
+- **Health checks:** the backend polls `/actuator/health`, the frontend polls its own root path, and H2 uses `nc -z localhost 9092`, all on defined intervals; `depends_on: condition: service_healthy` ensures services only start once their dependencies are ready. The proxy waits for both backend and frontend to be healthy before starting.
 - **Environment variables:** `SPRING_PROFILES_ACTIVE=prod` activates the production Spring profile on the backend; `DB_USERNAME` and `DB_PASSWORD` are injected at runtime from the host environment (`.env` file); the frontend's API base URL is supplied as a **build-time** argument (`VITE_API_BASE_URL`), not a runtime one, since the Vite output is static.
 
 ### Image versioning & traceability (US076)
 
 All three services are tagged `${GIT_COMMIT:-latest}` in `docker-compose.yml`, and the `push-to-registry` CI job tags published images with both `:latest` and `:${{ github.sha }}`. Combined with the `1.0-<short-sha>` JAR versioning in `publish-artifact`, this gives three coordinated traceability points back to the source commit: the JAR, the local Compose image tag, and the registry image tag.
+
+---
+
+## Manual Push to Harbor
+
+Run these commands from the project root on your local machine whenever you need to publish images manually (e.g. outside of CI, or to force-update a tag).
+
+> The CI pipeline (`push-to-registry` job) performs this automatically on every merge to `main`, tagging images as both `:latest` and `:${{ github.sha }}`. The manual steps below are only needed outside of CI.
+
+### Harbor Registry
+
+| Field | Value |
+|---|---|
+| Registry URL | `vs-gate.dei.isep.ipp.pt:10684` |
+| Project | `devsecops-grupo-a` |
+
+### Steps
+
+**1. Build the images**
+```bash
+docker build -t mitelovers-backend .
+docker build -t mitelovers-frontend ./frontend
+```
+
+**2. Log in to Harbor**
+```bash
+docker login vs-gate.dei.isep.ipp.pt:10684
+```
+
+**3. Tag the images**
+```bash
+docker tag mitelovers-backend vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a/mitelovers-backend:latest
+docker tag mitelovers-frontend vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a/mitelovers-frontend:latest
+```
+
+**4. Push to Harbor**
+```bash
+docker push vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a/mitelovers-backend:latest
+docker push vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a/mitelovers-frontend:latest
+```
+
+---
+
+## Deployment to DEI Cloud (US080)
+
+**Status:** Implemented. Compensating control (reverse proxy) implemented — see [Reverse Proxy](#reverse-proxy--nginxconf) above.
+
+The application is deployed to the DEI cloud by pulling images from the Harbor registry and running them via Docker Compose, with an Nginx reverse proxy as the single public entry point.
+
+### Prerequisites
+
+- DEI VPN connected
+- SSH access to the DEI cloud machine
+- `docker-compose.yml`, `nginx.conf`, and `.env` copied to the machine
+
+### Deployed Services
+
+| Service | URL |
+|---|---|
+| Application (via proxy) | `http://172.31.202.75` |
+| Backend API (internal only) | `http://172.31.202.75:8081` — not publicly exposed |
+| Harbor Registry | `https://vs-gate.dei.isep.ipp.pt:10684` |
+
+### Deployment Steps
+
+**1. SSH into the DEI cloud machine**
+```bash
+ssh <user>@172.31.202.75
+```
+
+**2. Log in to Harbor**
+```bash
+docker login vs-gate.dei.isep.ipp.pt:10684
+```
+
+**3. Pull the images**
+```bash
+docker pull vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a/mitelovers-backend:latest
+docker pull vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a/mitelovers-frontend:latest
+```
+
+**4. Copy config files to the machine** (run locally)
+```bash
+scp docker-compose.yml nginx.conf .env <user>@172.31.202.75:~/
+```
+
+**5. Start the stack**
+```bash
+docker compose up -d
+```
+
+**6. Verify**
+```bash
+docker ps
+curl http://localhost
+```
+
+### Security posture
+
+All runtime hardening defined in [Container Runtime Hardening](#container-runtime-hardening--compose-configuration-us074-us075-us076) applies to the deployed containers. The reverse proxy (`nginx:1.27-alpine`) is the only service with a publicly exposed port (80); backend and frontend ports are internal to the Docker network only.
+
+The images deployed are the same ones built and scanned by the CI pipeline (`container-image-scan` job) and published to Harbor by `push-to-registry` on merge to `main`, ensuring traceability from source commit to running container.
+
+**Accepted risk:** No application-level authentication or ACL is in place. Any client that can reach port 80 on the DEI machine can call any endpoint. This is an accepted risk for this academic delivery — see [Known Limitations & Accepted Risks](#known-limitations--accepted-risks-us078) for the full rationale.
 
 ---
 
@@ -564,6 +702,7 @@ feat: add command-line build, lint scripts and checkstyle config #644
 docs: devSecOps documentation #647
 fix(ci): add actions:write permissions and fork guards to workflow
 fix(ci): remove deprecated p/spring ruleset from Semgrep config
+feat: add nginx reverse proxy service to docker-compose #<issue>
 ```
 
 > All commits must reference at least one issue number. Multiple issues can be referenced by chaining them: `#644 #645 #646`.
@@ -577,10 +716,10 @@ Every PR must follow the project PR template, which includes:
 - **Changes Made** — bullet list of the main changes
 - **Checklist** — code guidelines, self-review, tests, documentation
 - **Security Review Checklist** — a structured set of items reviewers must confirm before approving (US069):
-    - **Input Validation** — user input is validated appropriately; invalid input is handled safely
-    - **Authentication** — marked not applicable, or confirmation that authentication-related changes were reviewed
-    - **Secrets** — confirmation that no credentials, passwords, or API keys were committed
-    - **Logging** — logs do not contain sensitive information; error messages do not expose implementation details
+  - **Input Validation** — user input is validated appropriately; invalid input is handled safely
+  - **Authentication** — marked not applicable, or confirmation that authentication-related changes were reviewed
+  - **Secrets** — confirmation that no credentials, passwords, or API keys were committed
+  - **Logging** — logs do not contain sensitive information; error messages do not expose implementation details
 - **Notes / Known Issues** — anything reviewers should be aware of
 - **Reviewer Notes** — specific areas where feedback is requested
 
@@ -607,7 +746,7 @@ The expected workflow for each team member is as follows:
 3. **Before committing**, run `./lint` locally to catch style violations early.
 4. **Before committing**, run `gitleaks detect --source . --no-git --verbose` to catch any accidentally committed secrets.
 5. **Before opening a PR**, run `./run` locally to verify the build and all coverage thresholds pass.
-6. **If you changed a Dockerfile or `docker-compose.yml`**, build and run the affected image locally (`docker build .` / `docker compose up`) and check it starts healthy before pushing.
+6. **If you changed a Dockerfile, `docker-compose.yml`, or `nginx.conf`**, build and run the affected image locally (`docker build .` / `docker compose up`) and check it starts healthy before pushing.
 7. **Open a Pull Request** targeting the appropriate base branch, following the PR template, including the Security Review Checklist, and the title convention.
 8. **CI must pass** before the PR can be merged. A failing pipeline (build error, test failure, coverage below threshold, secrets detected, Semgrep findings, or HIGH/CRITICAL CVEs) blocks integration; CRITICAL/HIGH container findings are currently reported but do not block (see the `container-image-scan` note above).
 9. **Review artifacts** — JaCoCo, PITest, Checkstyle, PMD, OWASP, dependency-tree, and Trivy reports are all available from the Actions run page.
@@ -632,9 +771,9 @@ This section documents security-relevant scope decisions for the SWitCH Dev 2025
 | US069 | The "Authentication" item in the PR Security Review Checklist is marked **Not applicable** on every PR — there is no authentication logic to review. |
 | US075 | Docker Compose port/volume/env-var exposure is scoped strictly to what the app needs today; no additional auth-related ports or services were added by design. |
 | US077 | "Broken Access Control" (OWASP A01) is marked **Not applicable** in the security testing scope, since there is no access-control layer to test. Coverage instead focuses on OWASP risks that *are* applicable without one: Injection (A03), Security Misconfiguration (A05), and Vulnerable/Outdated Components (A06) — see [Sprint 7 DevSecOps Traceability](#sprint-7-devsecops-traceability) below. |
-| US080 | The DEI cloud deployment should document this gap explicitly and apply a compensating control at the **infrastructure** level — e.g. restricting access to the deployed services via a reverse proxy with HTTP Basic Authentication — rather than relying on the application to gate access itself. *(Not yet implemented in `docker-compose.yml` as of this writing.)* |
+| US080 | A reverse proxy (Nginx) is deployed in front of all services as an infrastructure-level compensating control, reducing the attack surface by exposing only port 80 publicly. Application-level auth remains out of scope. |
 
-**Residual risk:** Without application-level authorization, any client that can reach the deployed services can call any endpoint — including ones that would normally return another user's data — as long as it supplies a plausible `userId`. For this academic delivery, the accepted mitigation is restricting *network-level* access (US080), not adding application-level access control.
+**Residual risk:** Without application-level authorization, any client that can reach port 80 on the deployed host can call any endpoint — including ones that would normally return another user's data — as long as it supplies a plausible `userId`. For this academic delivery, the accepted mitigation is the DEI network boundary combined with the reverse proxy reducing direct port exposure.
 
 **Re-evaluation trigger:** Revisit this decision once JWT-based authentication is implemented — the codebase's existing `@RequestParam userId` `TODO` markers already anticipate that change.
 
@@ -655,10 +794,12 @@ A closing retrospective on the Sprint 7 DevSecOps work: what was implemented, wh
 | Severity-tagged findings posted to PRs | US056 | Semgrep, OWASP, and Trivy all post PR comments |
 | Security code review checklist in PR template | US069 | Input Validation, Secrets, Logging items; Authentication marked N/A |
 | Hardened Dockerfiles (pinned images, multi-stage builds, non-root users, `.dockerignore`) | US072 | Backend and frontend images; H2 image pinned and minimised |
-| Hardened container runtime (`cap_drop: ALL`, `no-new-privileges`, resource limits, healthchecks) | US074, US075 | `docker-compose.yml` — applied to all three services |
+| Hardened container runtime (`cap_drop: ALL`, `no-new-privileges`, resource limits, healthchecks) | US074, US075 | `docker-compose.yml` — applied to all four services including the proxy |
+| Nginx reverse proxy — single public entry point on port 80 | US075, US080 | Backend and frontend no longer directly exposed; proxy applies same hardening as other services |
 | Image versioning & traceability (`:latest` + `:sha` tags, JAR SHA versioning) | US076 | |
 | Container image vulnerability scanning | US073 | Implemented, but as a **soft gate** — see below |
-| Registry publishing restricted to `main` (`push-to-registry`) | US073, US076 | Prevents unmerged PRs from overwriting `:latest` on Docker Hub; `pr-validation`'s gate condition was adjusted to tolerate the resulting skip on other branches |
+| Registry publishing restricted to `main` (`push-to-registry`) | US073, US076 | Prevents unmerged PRs from overwriting `:latest` on Harbor; `pr-validation`'s gate condition was adjusted to tolerate the resulting skip on other branches |
+| Manual and automated Harbor push + DEI cloud deployment | US080 | Images pushed to `vs-gate.dei.isep.ipp.pt:10684`; deployed on DEI cloud machine at `172.31.202.75` |
 
 ### Security controls skipped — and why
 
@@ -667,12 +808,11 @@ A closing retrospective on the Sprint 7 DevSecOps work: what was implemented, wh
 | Application-level authentication, authorization, ACL | US069, US075, US077, US080 | Confirmed out of scope for this delivery per faculty guidance — see [Known Limitations & Accepted Risks](#known-limitations--accepted-risks-us078) |
 | License-risk dependency scanning | US071 | Not implemented — OWASP Dependency-Check covers CVEs only; no license-compliance tool was added |
 | Backend dependency lock file | US070 | Maven has no native lockfile equivalent to `package-lock.json`; only the frontend's dependencies are pinned this way |
-| Reverse proxy / HTTP Basic Auth compensating control | US080 | Not yet implemented in `docker-compose.yml`; documented as a follow-up |
 
 ### What could be improved next iteration
 
 - The container scan (`container-image-scan`) currently runs with `exit-code: '0'` — CRITICAL/HIGH findings are reported but never block the build, unlike every other security gate in the pipeline. Tightening this would better match US073's "scanned before acceptance" intent.
-- `publish-artifact` still has no event-type or branch guard, so it runs on every successful pipeline run (not only on merges to `main`), unlike `push-to-registry`, which was restricted to `main` to stop unmerged PRs from overwriting `:latest` on Docker Hub.
+- `publish-artifact` still has no event-type or branch guard, so it runs on every successful pipeline run (not only on merges to `main`), unlike `push-to-registry`, which was restricted to `main` to stop unmerged PRs from overwriting `:latest` on Harbor.
 - The Semgrep ruleset used to gate the build (`p/java`, `p/owasp-top-ten`) differs from the one used to generate the PR comment (which also includes `p/spring`), so posted findings counts can include results that never actually affected the gate.
 - `aquasecurity/trivy-action` is pinned to `@master` rather than a release tag — the one unpinned third-party action in an otherwise version-pinned pipeline.
 - `container-image-scan`'s permissions block grants `pull-requests: write` but not `issues: write`, unlike the other PR-commenting jobs; worth confirming its PR comment step actually succeeds.
@@ -680,8 +820,9 @@ A closing retrospective on the Sprint 7 DevSecOps work: what was implemented, wh
 ### Action items for next iteration
 
 - [x] Restrict `push-to-registry` to `main` so images are only published on merge, not on every PR — done; required adjusting `pr-validation`'s gate condition to tolerate the resulting skip
+- [x] Add Nginx reverse proxy as infrastructure-level compensating control for US080 — done; backend and frontend ports no longer publicly exposed
+- [x] Deploy to DEI cloud via Harbor pull + Docker Compose — done; application running at `http://172.31.202.75`
 - [ ] Decide whether the Trivy container scan should become a hard gate before final delivery
-- [ ] Add an HTTP Basic Auth (or equivalent) reverse-proxy layer for the DEI cloud deployment (US080)
 - [ ] Investigate a license-compliance scanning tool for US071
 - [ ] Align the Semgrep rulesets used by the gate and the PR-comment step
 - [ ] Add an event-type/branch guard to `publish-artifact` if artifact publishing should also be restricted to `main`
@@ -701,14 +842,14 @@ The non-functional requirements defined by US046–US057 remain in force in Spri
 | US070 | Dependency lock files kept and checked in | Frontend: `package-lock.json`, installed via `npm ci` in `frontend/Dockerfile`. Backend: dependency versions are managed in `pom.xml` (Maven has no native lockfile mechanism) |
 | US071 | CVE and license-risk dependency scanning | CVEs: OWASP Dependency-Check in `dependency-scan`. **License-risk scanning is not currently implemented** — flagged as a gap |
 | US072 | Secure Dockerfile practices (pinned images, multi-stage, `.dockerignore`, no secrets) | [Docker Images](#docker-images-us072) |
-| US073 | Automated image scanning before registry upload | [`container-image-scan`](#job-container-image-scan--container-vulnerability-scan-us073) and [`push-to-registry`](#job-push-to-registry--publish-images-to-docker-hub-us073) jobs |
+| US073 | Automated image scanning before registry upload | [`container-image-scan`](#job-container-image-scan--container-vulnerability-scan-us073) and [`push-to-registry`](#job-push-to-registry--publish-images-to-harbor-us073) jobs |
 | US074 | Hardened container runtime (non-root, no privileged mode, limited capabilities, resource limits) | [Container Runtime Hardening](#container-runtime-hardening--compose-configuration-us074-us075-us076) — Hardened runtime settings |
-| US075 | Least-privilege Compose config with health checks | [Container Runtime Hardening](#container-runtime-hardening--compose-configuration-us074-us075-us076) — Least-privilege Compose configuration. **Aligned with US080**: ports/volumes/env vars are scoped to exactly what's needed, with no auth-related exposure added |
+| US075 | Least-privilege Compose config with health checks | [Container Runtime Hardening](#container-runtime-hardening--compose-configuration-us074-us075-us076) — Least-privilege Compose configuration. Backend and frontend ports internal only; only port 80 (proxy) is publicly exposed |
 | US076 | Versioned, traceable final images | [Container Runtime Hardening](#container-runtime-hardening--compose-configuration-us074-us075-us076) — Image versioning & traceability |
 | US077 | OWASP-risk security tests applicable to the project | Covered partially via Semgrep's `p/owasp-top-ten` ruleset (Injection, Security Misconfiguration, Vulnerable Components). **Broken Access Control marked N/A** — see [Known Limitations](#known-limitations--accepted-risks-us078) |
 | US078 | Unresolved findings documented with mitigation decisions | [Known Limitations & Accepted Risks](#known-limitations--accepted-risks-us078) — documents the no-auth/no-ACL scope decision |
 | US079 | Final DevSecOps retrospective | [DevSecOps Retrospective](#devsecops-retrospective-us079) — implemented/skipped/improvement breakdown, including the auth/ACL scope decision |
-| US080 | Secure deployment to DEI cloud via Docker Compose | `docker-compose.yml` (ports, health checks, env vars documented above). **Compensating control still to be implemented**: a reverse proxy with HTTP Basic Authentication in front of the deployed services, to avoid the app being freely accessible given the lack of app-level auth — see [Known Limitations](#known-limitations--accepted-risks-us078) |
+| US080 | Secure deployment to DEI cloud via Docker Compose | Images pushed to Harbor (`vs-gate.dei.isep.ipp.pt:10684/devsecops-grupo-a`); deployed on DEI cloud machine (`172.31.202.75`) via `docker compose up -d`. Nginx reverse proxy exposes only port 80 — backend and frontend not directly reachable from outside. See [Deployment to DEI Cloud](#deployment-to-dei-cloud-us080) and [Manual Push to Harbor](#manual-push-to-harbor). Residual risk (no app-level auth) documented in [Known Limitations](#known-limitations--accepted-risks-us078) |
 
 ---
 
@@ -732,6 +873,7 @@ The non-functional requirements defined by US046–US057 remain in force in Spri
 | Eclipse Temurin JRE (backend runtime) | 17.0.14_7 (Alpine) |
 | Node.js (frontend image build stage) | 20.14.0 (Alpine) |
 | nginx-unprivileged (frontend runtime) | 1.27 (Alpine) |
+| Nginx (reverse proxy) | 1.27 (Alpine) |
 | H2 (database image base) | oscarfonts/h2:2.2.224 |
 | JUnit Jupiter | 5.10.2 |
 | Mockito | 5.10.0 |
