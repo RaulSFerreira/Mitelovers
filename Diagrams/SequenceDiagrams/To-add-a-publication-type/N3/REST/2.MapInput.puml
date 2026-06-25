@@ -1,0 +1,33 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - Map REST request values
+
+participant ":PublicationType\nRestController" as Ctrl
+participant "requestDTO:\nCreatePublicationTypeDTO" as RequestDTO
+participant ":PublicationType\nMapper" as Mapper
+participant "id:\nUserId" as UserId
+
+ref over Ctrl
+    [[1.MainDiagram.puml Back to REST main diagram]]
+end ref
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper -->> UserId ** : <<create>>(userId)
+Mapper --> Ctrl : id
+deactivate Mapper
+
+Ctrl -> RequestDTO : mediaFormat()
+activate RequestDTO
+RequestDTO --> Ctrl : mediaFormat
+deactivate RequestDTO
+
+alt invalid userId or mediaFormat
+    Ctrl -->o] : 400 Bad Request
+else valid request values
+    Ctrl -->o] : id, mediaFormat
+end
+
+@enduml

@@ -1,0 +1,49 @@
+@startuml
+
+autonumber
+hide footbox
+title Publication Type Persistence In-Memory
+
+participant ":IPublicationType\nRepository" as PubTypeRepo
+participant ":PublicationType\nRepositoryMem" as RepoMem
+participant "publicationTypes:\nList<PublicationType>" as PublicationTypes
+
+ref over PubTypeRepo
+    [[CLI/2.AuthorizeAndCheckDuplicate.puml Back to CLI duplicate check]]
+    [[CLI/3.CreateAndPersistPublicationType.puml Back to CLI persistence]]
+    [[REST/3.AuthorizeAndCreate.puml Back to REST creation]]
+end ref
+
+group findByMediaFormat(mediaFormat)
+    PubTypeRepo -> RepoMem : findByMediaFormat(mediaFormat)
+    activate PubTypeRepo
+    activate RepoMem
+    loop for each publicationType
+        RepoMem -> PublicationTypes : getMediaFormat().equalsIgnoreCase(mediaFormat.trim())
+        activate PublicationTypes
+        PublicationTypes --> RepoMem : boolean
+        deactivate PublicationTypes
+    end
+    alt match found
+        RepoMem --> PubTypeRepo : Optional.of(publicationType)
+    else match not found
+        RepoMem --> PubTypeRepo : Optional.empty()
+    end
+    deactivate RepoMem
+    deactivate PubTypeRepo
+end
+
+group save(publicationType)
+    PubTypeRepo -> RepoMem : save(publicationType)
+    activate PubTypeRepo
+    activate RepoMem
+    RepoMem -> PublicationTypes : add(publicationType)
+    activate PublicationTypes
+    PublicationTypes --> RepoMem : true
+    deactivate PublicationTypes
+    RepoMem --> PubTypeRepo : publicationType
+    deactivate RepoMem
+    deactivate PubTypeRepo
+end
+
+@enduml

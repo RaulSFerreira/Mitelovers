@@ -1,0 +1,57 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - Authorize administrator and check duplicate (CLI)
+
+participant ":PublicationType\nService" as Service
+participant ":IUser\nRepository" as UserRepo
+participant ":PublicationType\nAuthorizationPolicy" as Policy
+participant ":IPublicationType\nRepository" as PubTypeRepo
+
+ref over Service
+    [[1.MainDiagram.puml Back to CLI main diagram]]
+end ref
+
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : find user
+ref over UserRepo
+    [[../UserPersistenceJPA.puml User Persistence JPA]]
+    [[../UserPersistenceMem.puml User Persistence In-Memory]]
+end ref
+UserRepo <--o] : user data
+UserRepo --> Service : Optional<User>
+deactivate UserRepo
+
+alt user not found
+    Service -->o] : IllegalArgumentException
+else user found
+    Service -> Policy : canCreatePublicationType(user)
+    activate Policy
+    Policy --> Service : boolean
+    deactivate Policy
+
+    alt user is not an administrator
+        Service -->o] : AccessDeniedException
+    else user is an administrator
+        Service -> PubTypeRepo : findByMediaFormat(mediaFormat)
+        activate PubTypeRepo
+        PubTypeRepo ->o] : find publication type
+        ref over PubTypeRepo
+            [[../PublicationTypePersistenceJPA.puml Publication Type Persistence JPA]]
+            [[../PublicationTypePersistenceMem.puml Publication Type Persistence In-Memory]]
+        end ref
+        PubTypeRepo <--o] : publication type data
+        PubTypeRepo --> Service : Optional<PublicationType>
+        deactivate PubTypeRepo
+
+        alt publication type already exists
+            Service -->o] : InstanceAlreadyExistsException
+        else publication type does not exist
+            Service -->o] : validation successful
+        end
+    end
+end
+
+@enduml

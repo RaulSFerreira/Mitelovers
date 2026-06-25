@@ -1,0 +1,53 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - To add a publication type
+
+actor Administrator
+participant "Frontend" as FE
+participant "Backend" as BE
+database "Database" as DB
+
+Administrator -> FE : I want to add a publication type
+activate FE
+FE --> Administrator : Enter the publication type
+deactivate FE
+
+Administrator -> FE : mediaFormat
+activate FE
+
+FE -> BE : POST /publication-types?userId={userId}\nbody: {mediaFormat}
+activate BE
+
+BE -> DB : SELECT * FROM users WHERE id = ?
+activate DB
+DB --> BE : user data
+deactivate DB
+
+alt user not found or invalid input
+    BE --> FE : 400 Bad Request
+else user is not an administrator
+    BE --> FE : 403 Forbidden
+else user is an administrator
+    BE -> DB : SELECT * FROM publication_types
+    activate DB
+    DB --> BE : publication type data
+    deactivate DB
+
+    alt publication type already exists
+        BE --> FE : 409 Conflict
+    else publication type does not exist
+        BE -> DB : INSERT INTO publication_types ...
+        activate DB
+        DB --> BE : persisted publication type
+        deactivate DB
+        BE --> FE : 201 Created\nbody: PublicationTypeResponseDTO
+    end
+end
+
+deactivate BE
+FE --> Administrator : Operation result
+deactivate FE
+
+@enduml

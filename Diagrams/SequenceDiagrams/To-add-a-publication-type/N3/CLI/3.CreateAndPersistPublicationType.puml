@@ -1,0 +1,35 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - Create and persist publication type (CLI)
+
+participant ":PublicationType\nService" as Service
+participant ":PublicationType\nFactory" as Factory
+participant "publicationType:\nPublicationType" as PublicationType
+participant ":IPublicationType\nRepository" as PubTypeRepo
+
+ref over Service
+    [[1.MainDiagram.puml Back to CLI main diagram]]
+end ref
+
+Service -> Factory : create(mediaFormat)
+activate Factory
+Factory -->> PublicationType ** : <<create>>
+Factory --> Service : publicationType
+deactivate Factory
+
+Service -> PubTypeRepo : save(publicationType)
+activate PubTypeRepo
+PubTypeRepo ->o] : persist publicationType
+ref over PubTypeRepo
+    [[../PublicationTypePersistenceJPA.puml Publication Type Persistence JPA]]
+    [[../PublicationTypePersistenceMem.puml Publication Type Persistence In-Memory]]
+end ref
+PubTypeRepo <--o] : persisted publicationType
+PubTypeRepo --> Service : persistedPublicationType
+deactivate PubTypeRepo
+
+Service -->o] : persistedPublicationType
+
+@enduml

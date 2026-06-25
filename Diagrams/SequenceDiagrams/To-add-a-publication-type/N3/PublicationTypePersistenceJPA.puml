@@ -1,0 +1,86 @@
+@startuml
+
+autonumber
+hide footbox
+title Publication Type Persistence JPA
+
+participant ":IPublicationType\nRepository" as PubTypeRepo
+participant ":PublicationType\nRepositoryJPAImpl" as RepoImpl
+participant ":IPublicationType\nRepositoryJPA" as RepoJPA
+participant ":PublicationType\nAssembler" as Assembler
+participant ":PublicationType\nFactory" as Factory
+participant "publicationTypeDM:\nPublicationTypeDM" as DM
+participant "publicationType:\nPublicationType" as PublicationType
+database "Database" as DB
+
+ref over PubTypeRepo
+    [[CLI/2.AuthorizeAndCheckDuplicate.puml Back to CLI duplicate check]]
+    [[CLI/3.CreateAndPersistPublicationType.puml Back to CLI persistence]]
+    [[REST/3.AuthorizeAndCreate.puml Back to REST creation]]
+end ref
+
+group findByMediaFormat(mediaFormat)
+    PubTypeRepo -> RepoImpl : findByMediaFormat(mediaFormat)
+    activate PubTypeRepo
+    activate RepoImpl
+    RepoImpl -> RepoJPA : findAll()
+    activate RepoJPA
+    RepoJPA -> DB : SELECT * FROM publication_types
+    activate DB
+    DB --> RepoJPA : data
+    deactivate DB
+    RepoJPA --> RepoImpl : List<PublicationTypeDM>
+    deactivate RepoJPA
+
+    loop for each publicationTypeDM
+        RepoImpl -> Assembler : toDomain(publicationTypeDM)
+        activate Assembler
+        Assembler -> Factory : create(dm.id, dm.mediaFormat)
+        activate Factory
+        Factory -->> PublicationType ** : <<create>>
+        Factory --> Assembler : publicationType
+        deactivate Factory
+        Assembler --> RepoImpl : publicationType
+        deactivate Assembler
+        RepoImpl -> RepoImpl : filter mediaFormat equality
+    end
+
+    RepoImpl --> PubTypeRepo : Optional<PublicationType>
+    deactivate RepoImpl
+    deactivate PubTypeRepo
+end
+
+group save(publicationType)
+    PubTypeRepo -> RepoImpl : save(publicationType)
+    activate PubTypeRepo
+    activate RepoImpl
+    RepoImpl -> Assembler : toDM(publicationType)
+    activate Assembler
+    Assembler -->> DM ** : <<create>>(id, mediaFormat)
+    Assembler --> RepoImpl : publicationTypeDM
+    deactivate Assembler
+
+    RepoImpl -> RepoJPA : save(publicationTypeDM)
+    activate RepoJPA
+    RepoJPA -> DB : INSERT INTO publication_types ...
+    activate DB
+    DB --> RepoJPA : saved row
+    deactivate DB
+    RepoJPA --> RepoImpl : savedPublicationTypeDM
+    deactivate RepoJPA
+
+    RepoImpl -> Assembler : toDomain(savedPublicationTypeDM)
+    activate Assembler
+    Assembler -> Factory : create(dm.id, dm.mediaFormat)
+    activate Factory
+    Factory -->> PublicationType ** : <<create>>
+    Factory --> Assembler : persistedPublicationType
+    deactivate Factory
+    Assembler --> RepoImpl : persistedPublicationType
+    deactivate Assembler
+    RepoImpl --> PubTypeRepo : persistedPublicationType
+    deactivate RepoImpl
+    deactivate PubTypeRepo
+end
+
+@enduml

@@ -1,0 +1,54 @@
+@startuml
+
+autonumber
+hide footbox
+title User Persistence JPA
+
+participant ":IUser\nRepository" as UserRepo
+participant ":UserRepository\nJPAImpl" as UserRepoImpl
+participant ":IUser\nRepositoryJPA" as UserRepoJPA
+participant "userDM:\nUserDM" as UserDM
+participant ":User\nAssembler" as Assembler
+participant ":User\nFactory" as Factory
+participant "user:\nUser" as User
+database "Database" as DB
+
+ref over UserRepo
+    [[CLI/2.AuthorizeAndCheckDuplicate.puml Back to CLI authorization]]
+    [[REST/3.AuthorizeAndCreate.puml Back to REST authorization]]
+end ref
+
+UserRepo -> UserRepoImpl : findByID(userId)
+activate UserRepo
+activate UserRepoImpl
+UserRepoImpl -> UserRepoJPA : findById(userId)
+activate UserRepoJPA
+UserRepoJPA -> DB : SELECT * FROM users WHERE id = ?
+activate DB
+DB --> UserRepoJPA : data
+deactivate DB
+
+alt user not found
+    UserRepoJPA --> UserRepoImpl : Optional.empty()
+    UserRepoImpl --> UserRepo : Optional.empty()
+else user found
+    UserRepoJPA -->> UserDM ** : <<create>>
+    UserRepoJPA --> UserRepoImpl : Optional<UserDM>
+
+    UserRepoImpl -> Assembler : toDomain(userDM)
+    activate Assembler
+    Assembler -> Factory : create(id, userName, profile, userRoles)
+    activate Factory
+    Factory -->> User ** : <<create>>
+    Factory --> Assembler : user
+    deactivate Factory
+    Assembler --> UserRepoImpl : user
+    deactivate Assembler
+    UserRepoImpl --> UserRepo : Optional<User>
+end
+
+deactivate UserRepoJPA
+deactivate UserRepoImpl
+deactivate UserRepo
+
+@enduml

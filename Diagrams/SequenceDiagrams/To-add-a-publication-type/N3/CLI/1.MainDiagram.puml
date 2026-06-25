@@ -1,0 +1,39 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - To add a publication type (CLI - Main Diagram)
+
+actor Administrator
+participant ":UI" as UI
+participant ":ToRegisterPubType\nController" as Ctrl
+participant ":PublicationType\nService" as Service
+
+Administrator -> UI : I want to add a publication type
+activate UI
+UI --> Administrator : Enter the publication type
+deactivate UI
+
+Administrator -> UI : mediaFormat
+activate UI
+UI -> Ctrl : registerPubType(mediaFormat, userId)
+activate Ctrl
+Ctrl -> Service : createAndSave(mediaFormat, userId)
+activate Service
+
+ref over Service
+    [[2.AuthorizeAndCheckDuplicate.puml Authorize administrator and check duplicate]]
+end ref
+
+ref over Service
+    [[3.CreateAndPersistPublicationType.puml Create and persist publication type]]
+end ref
+
+Service --> Ctrl : persistedPublicationType
+deactivate Service
+Ctrl --> UI : persistedPublicationType
+deactivate Ctrl
+UI --> Administrator : Publication type added successfully
+deactivate UI
+
+@enduml

@@ -1,0 +1,94 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - To add a publication type (CLI - Full Diagram)
+
+actor Administrator
+participant ":UI" as UI
+participant ":ToRegisterPubType\nController" as Ctrl
+participant ":PublicationType\nService" as Service
+participant ":IUser\nRepository" as UserRepo
+participant ":PublicationType\nAuthorizationPolicy" as Policy
+participant ":IPublicationType\nRepository" as PubTypeRepo
+participant ":PublicationType\nFactory" as Factory
+participant "publicationType:\nPublicationType" as PublicationType
+
+Administrator -> UI : I want to add a publication type
+activate UI
+UI --> Administrator : Enter the publication type
+deactivate UI
+
+Administrator -> UI : mediaFormat
+activate UI
+UI -> Ctrl : registerPubType(mediaFormat, userId)
+activate Ctrl
+Ctrl -> Service : createAndSave(mediaFormat, userId)
+activate Service
+
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : find user by id
+UserRepo <--o] : user data
+UserRepo --> Service : Optional<User>
+deactivate UserRepo
+
+alt user not found
+    Service --> Ctrl : IllegalArgumentException
+    Ctrl --> UI : error
+    UI --> Administrator : Invalid user
+else user found
+    Service -> Policy : canCreatePublicationType(user)
+    activate Policy
+    Policy --> Service : boolean
+    deactivate Policy
+
+    alt user is not an administrator
+        Service --> Ctrl : AccessDeniedException
+        Ctrl --> UI : error
+        UI --> Administrator : Access denied
+    else user is an administrator
+        Service -> PubTypeRepo : findByMediaFormat(mediaFormat)
+        activate PubTypeRepo
+        PubTypeRepo ->o] : find publication type
+        PubTypeRepo <--o] : publication type data
+        PubTypeRepo --> Service : Optional<PublicationType>
+        deactivate PubTypeRepo
+
+        alt publication type already exists
+            Service --> Ctrl : InstanceAlreadyExistsException
+            Ctrl --> UI : error
+            UI --> Administrator : Publication type already exists
+        else publication type does not exist
+            Service -> Factory : create(mediaFormat)
+            activate Factory
+            Factory -->> PublicationType ** : <<create>>
+            Factory --> Service : publicationType
+            deactivate Factory
+
+            alt mediaFormat is null or blank
+                Factory --> Service : IllegalArgumentException
+                Service --> Ctrl : IllegalArgumentException
+                Ctrl --> UI : error
+                UI --> Administrator : Invalid publication type
+            else valid mediaFormat
+                Service -> PubTypeRepo : save(publicationType)
+                activate PubTypeRepo
+                PubTypeRepo ->o] : persist publicationType
+                PubTypeRepo <--o] : persisted publicationType
+                PubTypeRepo --> Service : persistedPublicationType
+                deactivate PubTypeRepo
+
+                Service --> Ctrl : persistedPublicationType
+                Ctrl --> UI : persistedPublicationType
+                UI --> Administrator : Publication type added successfully
+            end
+        end
+    end
+end
+
+deactivate Service
+deactivate Ctrl
+deactivate UI
+
+@enduml

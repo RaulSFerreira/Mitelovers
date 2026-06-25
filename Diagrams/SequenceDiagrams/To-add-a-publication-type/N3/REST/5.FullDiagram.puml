@@ -1,0 +1,115 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - To add a publication type (REST - Full Diagram)
+
+participant ":Router" as Router
+participant ":PublicationType\nRestController" as Ctrl
+participant "requestDTO:\nCreatePublicationTypeDTO" as RequestDTO
+participant ":PublicationType\nMapper" as Mapper
+participant ":PublicationType\nService" as Service
+participant ":IUser\nRepository" as UserRepo
+participant ":PublicationType\nAuthorizationPolicy" as Policy
+participant ":IPublicationType\nRepository" as PubTypeRepo
+participant ":PublicationType\nFactory" as Factory
+participant "publicationType:\nPublicationType" as PublicationType
+participant "responseDTO:\nPublicationTypeResponseDTO" as ResponseDTO
+participant ":PublicationType\nLinkProvider" as LinkProvider
+
+[o-> Router : POST /publication-types?userId={userId}\nbody: {mediaFormat}
+activate Router
+Router -> Ctrl : createPublicationType(requestDTO, userId)
+activate Ctrl
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Ctrl : id: UserId
+deactivate Mapper
+Ctrl -> RequestDTO : mediaFormat()
+RequestDTO --> Ctrl : mediaFormat
+
+Ctrl -> Service : createAndSave(mediaFormat, id)
+activate Service
+Service -> UserRepo : findByID(id)
+activate UserRepo
+UserRepo ->o] : find user by id
+UserRepo <--o] : user data
+UserRepo --> Service : Optional<User>
+deactivate UserRepo
+
+alt user not found or invalid input
+    Service --> Ctrl : IllegalArgumentException
+    Ctrl --> Router : 400 Bad Request
+else user found
+    Service -> Policy : canCreatePublicationType(user)
+    activate Policy
+    Policy --> Service : boolean
+    deactivate Policy
+
+    alt user is not an administrator
+        Service --> Ctrl : AccessDeniedException
+        Ctrl --> Router : 403 Forbidden
+    else user is an administrator
+        Service -> PubTypeRepo : findByMediaFormat(mediaFormat)
+        activate PubTypeRepo
+        PubTypeRepo ->o] : find publication type
+        PubTypeRepo <--o] : publication type data
+        PubTypeRepo --> Service : Optional<PublicationType>
+        deactivate PubTypeRepo
+
+        alt publication type already exists
+            Service --> Ctrl : InstanceAlreadyExistsException
+            Ctrl --> Router : 409 Conflict
+        else publication type does not exist
+            Service -> Factory : create(mediaFormat)
+            activate Factory
+            Factory -->> PublicationType ** : <<create>>
+            Factory --> Service : publicationType
+            deactivate Factory
+
+            Service -> PubTypeRepo : save(publicationType)
+            activate PubTypeRepo
+            PubTypeRepo ->o] : persist publicationType
+            PubTypeRepo <--o] : persisted publicationType
+            PubTypeRepo --> Service : persistedPublicationType
+            deactivate PubTypeRepo
+            Service --> Ctrl : persistedPublicationType
+
+            Ctrl -> Mapper : toDTO(persistedPublicationType)
+            activate Mapper
+            Mapper -->> ResponseDTO ** : <<create>>(id, mediaFormat)
+            Mapper --> Ctrl : responseDTO
+            deactivate Mapper
+
+            Ctrl -> LinkProvider : getPublicLinks()
+            activate LinkProvider
+            LinkProvider --> Ctrl : publicLinks
+            deactivate LinkProvider
+
+            Ctrl -> LinkProvider : getCreateLinks(id)
+            activate LinkProvider
+            LinkProvider -> UserRepo : findByID(id)
+            activate UserRepo
+            UserRepo --> LinkProvider : Optional<User>
+            deactivate UserRepo
+            LinkProvider -> Policy : canCreatePublicationType(user)
+            activate Policy
+            Policy --> LinkProvider : true
+            deactivate Policy
+            LinkProvider --> Ctrl : createLinks
+            deactivate LinkProvider
+
+            Ctrl -> Ctrl : add self link
+            Ctrl -> Ctrl : links.forEach(responseDTO::add)
+            Ctrl --> Router : 201 Created\nbody: responseDTO
+        end
+    end
+end
+
+deactivate Service
+deactivate Ctrl
+[o<-- Router : HTTP response
+deactivate Router
+
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - To add a publication type
+
+actor Administrator
+participant ":System" as System
+
+Administrator -> System : I want to add a publication type\nto the official type list
+activate System
+System --> Administrator : Enter the publication type
+deactivate System
+
+Administrator -> System : media format
+activate System
+
+alt valid administrator and publication type does not exist
+    System --> Administrator : Publication type added successfully
+else user is not an administrator
+    System --> Administrator : Access denied
+else publication type already exists
+    System --> Administrator : Publication type already exists
+else invalid media format
+    System --> Administrator : Invalid publication type
+end
+
+deactivate System
+
+@enduml

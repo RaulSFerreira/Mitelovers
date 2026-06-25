@@ -1,0 +1,38 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - Build publication type DTO and HATEOAS links
+
+participant ":PublicationType\nRestController" as Ctrl
+participant ":PublicationType\nMapper" as Mapper
+participant "responseDTO:\nPublicationTypeResponseDTO" as ResponseDTO
+participant ":PublicationType\nLinkProvider" as LinkProvider
+
+ref over Ctrl
+    [[1.MainDiagram.puml Back to REST main diagram]]
+end ref
+
+Ctrl -> Mapper : toDTO(publicationType)
+activate Mapper
+Mapper -> Mapper : publicationType.id().getId()
+Mapper -> Mapper : publicationType.getMediaFormat()
+Mapper -->> ResponseDTO ** : <<create>>(id, mediaFormat)
+Mapper --> Ctrl : responseDTO
+deactivate Mapper
+
+Ctrl -> LinkProvider : getPublicLinks()
+activate LinkProvider
+LinkProvider --> Ctrl : publicLinks
+deactivate LinkProvider
+
+Ctrl -> LinkProvider : getCreateLinks(userId)
+activate LinkProvider
+LinkProvider --> Ctrl : createLinks
+deactivate LinkProvider
+
+Ctrl -> Ctrl : add self link to findById(publicationType.id())
+Ctrl -> Ctrl : links.forEach(responseDTO::add)
+Ctrl -->o] : responseDTO
+
+@enduml

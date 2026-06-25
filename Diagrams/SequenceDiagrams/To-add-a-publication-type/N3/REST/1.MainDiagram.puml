@@ -1,0 +1,39 @@
+@startuml
+
+autonumber
+hide footbox
+title US002 - To add a publication type (REST - Main Diagram)
+
+participant ":Router" as Router
+participant ":PublicationType\nRestController" as Ctrl
+participant ":PublicationType\nMapper" as Mapper
+participant ":PublicationType\nService" as Service
+participant ":PublicationType\nLinkProvider" as LinkProvider
+
+[o-> Router : POST /publication-types?userId={userId}\nbody: {mediaFormat}
+activate Router
+Router -> Ctrl : createPublicationType(requestDTO, userId)
+activate Ctrl
+
+ref over Ctrl, Mapper
+    [[2.MapInput.puml Map request values]]
+end ref
+
+Ctrl -> Service : createAndSave(mediaFormat, id)
+activate Service
+ref over Service
+    [[3.AuthorizeAndCreate.puml Authorize and create publication type]]
+end ref
+Service --> Ctrl : persistedPublicationType
+deactivate Service
+
+ref over Ctrl, Mapper, LinkProvider
+    [[4.BuildDTOAndLinks.puml Build response DTO and links]]
+end ref
+
+Ctrl --> Router : 201 Created\nbody: PublicationTypeResponseDTO
+deactivate Ctrl
+[o<-- Router : 201 Created\nbody: PublicationTypeResponseDTO
+deactivate Router
+
+@enduml
