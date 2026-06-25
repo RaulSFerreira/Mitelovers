@@ -1,0 +1,190 @@
+@startuml
+title US002 - To add a publication type (REST)
+
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+
+allowmixing
+
+package "adapters" {
+    class PublicationTypeRestController {
+        - service: PublicationTypeService
+        - publicationTypeLinkProvider: PublicationTypeLinkProvider
+        + createPublicationType(request: CreatePublicationTypeDTO,\nuserId: String): ResponseEntity<PublicationTypeResponseDTO>
+    }
+
+    record CreatePublicationTypeDTO {
+        - mediaFormat: String
+    }
+
+    class PublicationTypeResponseDTO {
+        - id: String
+        - mediaFormat: String
+    }
+
+    class PublicationTypeMapper <<static>> {
+        + toDTO(publicationType: PublicationType): PublicationTypeResponseDTO
+        + toUserId(userId: String): UserId
+    }
+
+    class PublicationTypeLinkProvider {
+        - policy: PublicationTypeAuthorizationPolicy
+        - userRepository: IUserRepository
+        + getCreateLinks(userId: UserId): List<Link>
+        + getPublicLinks(): List<Link>
+    }
+
+    package "publicationtype" {
+        class PublicationTypeRepositoryJPAImpl {
+            - jpaRepository: IPublicationTypeRepositoryJPA
+            - assembler: PublicationTypeAssembler
+            + save(pubType: PublicationType): PublicationType
+            + findByMediaFormat(mediaFormat: String): Optional<PublicationType>
+        }
+
+        class PublicationTypeAssembler {
+            - factory: PublicationTypeFactory
+            + toDomain(dm: PublicationTypeDM): PublicationType
+            + toDM(domain: PublicationType): PublicationTypeDM
+        }
+    }
+
+    package "user" {
+        class UserRepositoryJPAImpl {
+            - userRepositoryJpa: IUserRepositoryJPA
+            - assembler: UserAssembler
+            + findByID(userId: UserId): Optional<User>
+        }
+
+        class UserAssembler {
+            - userFactory: UserFactory
+            + toDomain(dm: UserDM): User
+        }
+    }
+}
+
+package "application" {
+    class PublicationTypeService {
+        - repository: IPublicationTypeRepository
+        - factory: PublicationTypeFactory
+        - userRepository: IUserRepository
+        - policy: PublicationTypeAuthorizationPolicy
+        + createAndSave(mediaFormat: String, userId: UserId): PublicationType
+    }
+
+    class PublicationTypeAuthorizationPolicy {
+        + canCreatePublicationType(user: User): boolean
+    }
+}
+
+package "domain" {
+    package "publicationtype" {
+        interface IPublicationTypeRepository {
+            + save(pubType: PublicationType): PublicationType
+            + findByMediaFormat(mediaFormat: String): Optional<PublicationType>
+        }
+
+        class PublicationTypeFactory {
+            + create(mediaFormat: String): PublicationType
+            + create(id: PublicationTypeId, mediaFormat: String): PublicationType
+        }
+
+        class PublicationType <<Aggregate Root>> {
+            - pub_id: PublicationTypeId
+            - mediaFormat: String
+            + id(): PublicationTypeId
+            + getMediaFormat(): String
+        }
+
+        class PublicationTypeId <<Value Object>> {
+            - pbType_id: String
+            + getId(): String
+        }
+    }
+
+    package "user" {
+        interface IUserRepository {
+            + findByID(userId: UserId): Optional<User>
+        }
+
+        class UserFactory {
+            + create(userId: UserId, username: String,\nprofile: Profile, userRoles: Set<UserRole>): User
+        }
+
+        class User <<Aggregate Root>> {
+            - id: UserId
+            - userName: String
+            - userRoles: Set<UserRole>
+            + getUserRoles(): Set<UserRole>
+        }
+    }
+}
+
+package "infrastructure / persistence" {
+    package "publicationtype" {
+        interface IPublicationTypeRepositoryJPA {
+            + save(dm: PublicationTypeDM): PublicationTypeDM
+            + findAll(): List<PublicationTypeDM>
+        }
+
+        class PublicationTypeDM <<Entity>> {
+            - id: PublicationTypeId
+            - mediaFormat: String
+            + getId(): PublicationTypeId
+            + getMediaFormat(): String
+        }
+    }
+
+    package "user" {
+        interface IUserRepositoryJPA {
+            + findById(userId: UserId): Optional<UserDM>
+        }
+
+        class UserDM <<Entity>> {
+            - id: UserId
+            - userName: String
+            - profile: Profile
+            - userRoles: Set<UserRole>
+        }
+    }
+
+    rectangle Database
+}
+
+PublicationTypeRestController ..> CreatePublicationTypeDTO : receives
+PublicationTypeRestController --> PublicationTypeService : uses
+PublicationTypeRestController --> PublicationTypeMapper : maps
+PublicationTypeRestController --> PublicationTypeLinkProvider : adds links
+PublicationTypeRestController ..> PublicationTypeResponseDTO : returns
+PublicationTypeMapper ..> PublicationTypeResponseDTO : creates
+PublicationTypeMapper ..> PublicationType : reads
+
+PublicationTypeService --> IUserRepository : finds administrator
+PublicationTypeService --> PublicationTypeAuthorizationPolicy : authorizes
+PublicationTypeService --> IPublicationTypeRepository : checks duplicate / saves
+PublicationTypeService --> PublicationTypeFactory : creates
+PublicationTypeLinkProvider --> IUserRepository : finds user
+PublicationTypeLinkProvider --> PublicationTypeAuthorizationPolicy : authorizes link
+PublicationTypeAuthorizationPolicy ..> User : checks role
+
+PublicationTypeRepositoryJPAImpl ..|> IPublicationTypeRepository : implements
+PublicationTypeRepositoryJPAImpl --> IPublicationTypeRepositoryJPA : delegates
+PublicationTypeRepositoryJPAImpl --> PublicationTypeAssembler : maps
+PublicationTypeAssembler --> PublicationTypeFactory : rehydrates
+PublicationTypeAssembler ..> PublicationTypeDM : maps
+PublicationTypeFactory ..> PublicationType : creates
+PublicationType --> PublicationTypeId : identified by
+
+UserRepositoryJPAImpl ..|> IUserRepository : implements
+UserRepositoryJPAImpl --> IUserRepositoryJPA : delegates
+UserRepositoryJPAImpl --> UserAssembler : maps
+UserAssembler --> UserFactory : rehydrates
+UserAssembler ..> UserDM : maps
+UserFactory ..> User : creates
+
+IPublicationTypeRepositoryJPA --> PublicationTypeDM : persists
+IUserRepositoryJPA --> UserDM : retrieves
+IPublicationTypeRepositoryJPA --> Database : queries
+IUserRepositoryJPA --> Database : queries
+
+@enduml
