@@ -1,34 +1,27 @@
 @startuml
-title Get Official Genres List - Class Diagram
+title Get Official Genres List (CLI) - Class Diagram
 top to bottom direction
-class ToGetListOfGenreController
-interface IGenreRepository
-class GenreRepositoryJPAImp
-class GenreDM
-class Genre
-class US013GenreDTO
+
 ' ── UI Layer ───────────────────────────────────────────────
 class UI {
 }
 
-class AutomaticGeneratedGenreRepoJPAImpl{}
-
 ' ── Application Layer ──────────────────────────────────────
 class ToGetListOfGenreController {
-    - genreRepository: IGenreRepository
-    - mapper: US013GenreMapper
+    - _genreRepository: IGenreRepository
+    - _mapper: US013GenreMapper
     + ToGetListOfGenreController(genreRepository: IGenreRepository, mapper: US013GenreMapper)
     + getGenresList(): List<US013GenreDTO>
 }
 
 class US013GenreMapper {
     + toDTOList(genres: List<Genre>): List<US013GenreDTO>
-    - toDTO(genre: Genre): US013GenreDTO
+    + toDTO(genre: Genre): US013GenreDTO
 }
 
-class US013GenreDTO {
-    - genreId: String
-    - genreName: String
+class US013GenreDTO <<record>> {
+    + genreId: String
+    + genreName: String
 }
 
 ' ── Domain Layer ───────────────────────────────────────────
@@ -37,41 +30,49 @@ interface IGenreRepository {
 }
 
 class Genre {
-    - Id: GenreId
-    - genreType: String
+    - _id: GenreId
+    - _genreType: String
     + id(): GenreId
     + getGenreType(): String
 }
 
 class GenreId {
-    - id: String
-    + getId(): String
+    - genreID: String
+    + getID(): String
 }
 
 class GenreFactory {
+    + create(genreType: String): Genre
     + create(genreId: GenreId, genreType: String): Genre
 }
 
 ' ── Infrastructure Layer ───────────────────────────────────
-class GenreRepositoryJPAImp {
-    - genreRepositoryJPA: IGenreRepositoryJPA
+class GenreRepositoryJpaImpl {
+    - genreRepositoryJpa: IGenreRepositoryJpa
     - assembler: GenreAssembler
     + findAll(): List<Genre>
 }
 
-interface IGenreRepositoryJPA {
+interface IGenreRepositoryJpa {
+    + findByGenreType(genreType: String): Optional<GenreDM>
+}
+
+interface "JpaRepository<GenreDM, GenreId>" as JpaRepository {
     + findAll(): List<GenreDM>
 }
 
 class GenreAssembler {
     - factory: GenreFactory
     + toDM(genre: Genre): GenreDM
-    + toDomain(genreDM: GenreDM): Genre
+    + toDomain(dm: GenreDM): Genre
+    + toDomainList(genreDMList: List<GenreDM>): List<Genre>
 }
 
 class GenreDM {
     - id: GenreId
     - genreType: String
+    + getId(): GenreId
+    + getGenreType(): String
 }
 
 Rectangle DataBase {
@@ -86,12 +87,12 @@ ToGetListOfGenreController "1" ..> "1" US013GenreMapper : uses
 US013GenreMapper "1" ..> "0..*" Genre : reads
 US013GenreMapper "1" ..> "0..*" US013GenreDTO : creates
 
-GenreRepositoryJPAImp "1" ..|> "1" IGenreRepository : implements
-GenreRepositoryJPAImp "1" ..> "1" IGenreRepositoryJPA : uses
-GenreRepositoryJPAImp "1" ..> "1" GenreAssembler : uses
+GenreRepositoryJpaImpl ..|> IGenreRepository : implements
+GenreRepositoryJpaImpl "1" ..> "1" IGenreRepositoryJpa : uses
+GenreRepositoryJpaImpl "1" ..> "1" GenreAssembler : uses
 
-AutomaticGeneratedGenreRepoJPAImpl "1" ..> "1" DataBase : queries
-AutomaticGeneratedGenreRepoJPAImpl "1" ..|> "1" IGenreRepositoryJPA
+IGenreRepositoryJpa --|> JpaRepository
+JpaRepository "1" ..> "1" DataBase : queries
 
 GenreAssembler "1" ..> "0..*" GenreDM : reads
 GenreAssembler "1" ..> "1" GenreFactory : uses
