@@ -4,6 +4,10 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 top to bottom direction
 skinparam shadowing false
+skinparam nodesep 90
+skinparam ranksep 120
+skinparam padding 6
+skinparam packageStyle rectangle
 
 ' ===== UI (Frontend) =====
 package "UI" #F4F6F7 {
@@ -19,9 +23,6 @@ package "controller.controllerREST" #D4E6F1 {
     class AuctionLinkProvider {
         + getPublicLinks() : List<Link>
     }
-    class AuctionAuthorizationPolicy {
-        + canPlaceBid(user : User) : boolean
-    }
 }
 
 ' ===== DTO / Mapper =====
@@ -31,6 +32,11 @@ package "dto.auction" #D1F2EB {
         + toPublisherId(publisherId : String) : PublisherID
     }
     class AuctionDTO {
+        + auctionId : String
+        + listingTitle : String
+        + auctionStatus : String
+        + currentHighestBid : BigDecimal
+        + numberOfBids : int
     }
 }
 
@@ -79,32 +85,31 @@ package "persistence.repositoryjpa" #FADBD8 {
 class DataBase
 
 ' ===== Relations =====
-UI ..> AuctionRESTController
+UI ..> AuctionRESTController : HTTP GET /auctions
 
-AuctionRESTController ..> AuctionService
-AuctionRESTController ..> ListingService
-AuctionRESTController ..> AuctionLinkProvider
-AuctionRESTController ..> AuctionMapper
+AuctionRESTController ..> AuctionService : finds auctions
+AuctionRESTController ..> ListingService : resolves listings
+AuctionRESTController ..> AuctionLinkProvider : adds links
+AuctionRESTController ..> AuctionMapper : maps to DTOs
 AuctionRESTController ..> AuctionDTO : returns
 
-AuctionLinkProvider ..> AuctionAuthorizationPolicy
 AuctionMapper ..> Auction : reads
 AuctionMapper ..> AuctionDTO : creates
 
-AuctionService ..> IEditionRepository
-AuctionService ..> IPublicationSampleRepository
-AuctionService ..> IListingRepository
-AuctionService ..> IAuctionRepository
-ListingService ..> IListingRepository
+AuctionService ..> IEditionRepository : resolves edition ids
+AuctionService ..> IPublicationSampleRepository : resolves sample ids
+AuctionService ..> IListingRepository : resolves listings
+AuctionService ..> IAuctionRepository : queries auctions
+ListingService ..> IListingRepository : queries
 
-AuctionRepositoryJPAImpl ..|> IAuctionRepository
-EditionRepositoryJPAImpl ..|> IEditionRepository
-PublicationSampleRepositoryJpaImpl ..|> IPublicationSampleRepository
-ListingRepositoryJpaImpl ..|> IListingRepository
+AuctionRepositoryJPAImpl ..|> IAuctionRepository : implements
+EditionRepositoryJPAImpl ..|> IEditionRepository : implements
+PublicationSampleRepositoryJpaImpl ..|> IPublicationSampleRepository : implements
+ListingRepositoryJpaImpl ..|> IListingRepository : implements
 
-AuctionRepositoryJPAImpl ..> DataBase
-EditionRepositoryJPAImpl ..> DataBase
-PublicationSampleRepositoryJpaImpl ..> DataBase
-ListingRepositoryJpaImpl ..> DataBase
+AuctionRepositoryJPAImpl ..> DataBase : persists / reads
+EditionRepositoryJPAImpl ..> DataBase : persists / reads
+PublicationSampleRepositoryJpaImpl ..> DataBase : persists / reads
+ListingRepositoryJpaImpl ..> DataBase : persists / reads
 
 @enduml

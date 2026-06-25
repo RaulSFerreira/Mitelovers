@@ -4,6 +4,10 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 top to bottom direction
 skinparam shadowing false
+skinparam nodesep 90
+skinparam ranksep 120
+skinparam padding 6
+skinparam packageStyle rectangle
 
 ' ===== UI =====
 package "UI" #F4F6F7 {
@@ -25,11 +29,17 @@ package "dto" #D1F2EB {
         + toDTOs(publishers : List<Publisher>) : List<US028PublisherDTO>
     }
     class US028PublisherDTO {
+        + name : String
+        + publisherId : PublisherID
     }
     class US028ListingMapper {
         + toDTO(listings : List<Listing>) : List<US028ListingDTO>
     }
     class US028ListingDTO {
+        + listingId : String
+        + price : String
+        + description : String
+        + listing : String
     }
 }
 
@@ -79,31 +89,31 @@ package "persistence.repositoryjpa" #FADBD8 {
 class DataBase
 
 ' ===== Relations =====
-UI ..> ToGetListOfItemsOnAuctionOfAGivenPublisherController
+UI ..> ToGetListOfItemsOnAuctionOfAGivenPublisherController : calls
 
-ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> PublisherService
-ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> ListingService
-ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> IEditionRepository
-ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> IPublicationSampleRepository
-ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> US028PublisherMapper
-ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> US028ListingMapper
+ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> PublisherService : gets publishers
+ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> ListingService : gets auction listings
+ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> IEditionRepository : resolves edition ids
+ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> IPublicationSampleRepository : resolves sample ids
+ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> US028PublisherMapper : maps publishers
+ToGetListOfItemsOnAuctionOfAGivenPublisherController ..> US028ListingMapper : maps listings
 
-PublisherService ..> IPublisherRepository
-ListingService ..> IListingRepository
+PublisherService ..> IPublisherRepository : queries
+ListingService ..> IListingRepository : queries
 
 US028PublisherMapper ..> Publisher : reads
 US028PublisherMapper ..> US028PublisherDTO : creates
 US028ListingMapper ..> Listing : reads
 US028ListingMapper ..> US028ListingDTO : creates
 
-PublisherRepositoryJpaImpl ..|> IPublisherRepository
-EditionRepositoryJPAImpl ..|> IEditionRepository
-PublicationSampleRepositoryJpaImpl ..|> IPublicationSampleRepository
-ListingRepositoryJpaImpl ..|> IListingRepository
+PublisherRepositoryJpaImpl ..|> IPublisherRepository : implements
+EditionRepositoryJPAImpl ..|> IEditionRepository : implements
+PublicationSampleRepositoryJpaImpl ..|> IPublicationSampleRepository : implements
+ListingRepositoryJpaImpl ..|> IListingRepository : implements
 
-PublisherRepositoryJpaImpl ..> DataBase
-EditionRepositoryJPAImpl ..> DataBase
-PublicationSampleRepositoryJpaImpl ..> DataBase
-ListingRepositoryJpaImpl ..> DataBase
+PublisherRepositoryJpaImpl ..> DataBase : persists / reads
+EditionRepositoryJPAImpl ..> DataBase : persists / reads
+PublicationSampleRepositoryJpaImpl ..> DataBase : persists / reads
+ListingRepositoryJpaImpl ..> DataBase : persists / reads
 
 @enduml
