@@ -1,0 +1,102 @@
+@startuml
+autonumber
+hide footbox
+title Process View - Level 3: Get the list of all genres
+
+participant "Router" as Router
+participant ":GenreRESTController" as Ctrl
+participant ":GenreService" as Service
+participant ":GenreRepositoryJpaImpl" as RepoImpl
+participant ":IGenreRepositoryJpa" as Jpa
+participant "genreDMList: List<GenreDM>" as DMList
+participant ":GenreAssembler" as Assembler
+participant ":GenreFactory" as Factory
+participant "genres: List<Genre>" as genres
+participant "genre: Genre" as genre
+participant ":GenreMapper" as Mapper
+participant "responseGenreDTO: GenreResponseDTO" as dto
+participant "result: List<GenreResponseDTO>" as result
+
+' == OPTIONS preflight (optionsRoot) - no authorization: open to everyone ==
+[o-> Router : OPTIONS /genres
+activate Router
+Router -> Ctrl : OPTIONS /genres
+activate Ctrl
+Ctrl --> Router : 200 OK\n Allow: POST, GET, OPTIONS
+deactivate Ctrl
+[o<-- Router : 200 OK\n Allow: POST, GET, OPTIONS
+deactivate Router
+
+[o-> Router : GET /genres
+activate Router
+Router -> Ctrl : GET /genres
+activate Ctrl
+
+Ctrl -> Service : findAll()
+activate Service
+
+Service -> RepoImpl : findAll()
+activate RepoImpl
+
+RepoImpl -> Jpa : findAll()
+activate Jpa
+Jpa ->o] : SELECT * FROM genres
+Jpa <--o] : data
+Jpa -->> DMList ** : <<create>>
+Jpa --> RepoImpl : genreDMList
+deactivate Jpa
+
+RepoImpl -->> genres ** : <<create>>
+
+loop for each dm in genreDMList
+    RepoImpl -> Assembler : toDomain(dm)
+    activate Assembler
+
+    Assembler -> Factory : create(dm.getId(), dm.getGenreType())
+    activate Factory
+    Factory -->> genre ** : <<create>>
+    Factory --> Assembler : genre
+    deactivate Factory
+
+    Assembler --> RepoImpl : genre
+    deactivate Assembler
+
+    RepoImpl -> genres : add(genre)
+end
+
+RepoImpl --> Service : genres
+deactivate RepoImpl
+
+Service --> Ctrl : genres
+deactivate Service
+
+Ctrl -> Mapper : toDTOs(genres)
+activate Mapper
+Mapper -->> result ** : <<create>>
+
+loop for each genre in genres
+    Mapper -> Mapper : toDTO(genre)
+
+    Mapper -> genre : id().getID()
+    activate genre
+    genre --> Mapper : genreID
+    deactivate genre
+
+    Mapper -> genre : getGenreType()
+    activate genre
+    genre --> Mapper : genreType
+    deactivate genre
+
+    Mapper -->> dto ** : <<create>>\nnew GenreResponseDTO(genreID, genreType)
+    Mapper -> result : add(responseGenreDTO)
+end
+
+Mapper --> Ctrl : result
+deactivate Mapper
+
+Ctrl --> Router : 200 OK\n body: result
+deactivate Ctrl
+[o<-- Router : 200 OK\n body: result
+deactivate Router
+
+@enduml

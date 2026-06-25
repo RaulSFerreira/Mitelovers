@@ -1,0 +1,118 @@
+@startuml
+title Get Official Genres List (REST) - Class Diagram
+top to bottom direction
+
+' ── UI Layer (Frontend) ────────────────────────────────────
+class UI {
+}
+
+' ── Interface Adapter Layer (REST) ─────────────────────────
+class GenreRESTController {
+    - service: GenreService
+    - provider: GenreLinkProvider
+    + GenreRESTController(service: GenreService, provider: GenreLinkProvider)
+    + getGenres(): ResponseEntity<List<GenreResponseDTO>>
+}
+
+' ── Mapper + DTO ───────────────────────────────────────────
+class GenreMapper {
+    + {static} toDTO(genre: Genre): GenreResponseDTO
+    + {static} toDTOs(genres: List<Genre>): List<GenreResponseDTO>
+}
+
+class GenreResponseDTO {
+    - id: String
+    - genreName: String
+}
+
+class RepresentationModel {
+}
+
+' ── Application Layer (Service) ────────────────────────────
+class GenreService {
+    - repository: IGenreRepository
+    + findAll(): List<Genre>
+}
+
+' ── Domain Layer ───────────────────────────────────────────
+interface IGenreRepository {
+    + findAll(): List<Genre>
+}
+
+class Genre {
+    - _id: GenreId
+    - _genreType: String
+    + id(): GenreId
+    + getGenreType(): String
+}
+
+class GenreId {
+    - genreID: String
+    + getID(): String
+}
+
+class GenreFactory {
+    + create(genreType: String): Genre
+    + create(genreId: GenreId, genreType: String): Genre
+}
+
+' ── Infrastructure Layer (Persistence) ─────────────────────
+class GenreRepositoryJpaImpl {
+    - genreRepositoryJpa: IGenreRepositoryJpa
+    - assembler: GenreAssembler
+    + findAll(): List<Genre>
+}
+
+interface IGenreRepositoryJpa {
+    + findByGenreType(genreType: String): Optional<GenreDM>
+}
+
+interface "JpaRepository<GenreDM, GenreId>" as JpaRepository {
+    + findAll(): List<GenreDM>
+}
+
+class GenreAssembler {
+    - factory: GenreFactory
+    + toDM(genre: Genre): GenreDM
+    + toDomain(dm: GenreDM): Genre
+    + toDomainList(genreDMList: List<GenreDM>): List<Genre>
+}
+
+class GenreDM {
+    - id: GenreId
+    - genreType: String
+    + getId(): GenreId
+    + getGenreType(): String
+}
+
+Rectangle DataBase {
+}
+
+' ── Relationships ──────────────────────────────────────────
+UI "1" ..> "1" GenreRESTController : uses
+
+GenreRESTController "1" ..> "1" GenreService : uses
+GenreRESTController "1" ..> "1" GenreMapper : uses
+
+GenreMapper "1" ..> "0..*" Genre : reads
+GenreMapper "1" ..> "0..*" GenreResponseDTO : creates
+GenreResponseDTO --|> RepresentationModel
+
+GenreService "1" ..> "1" IGenreRepository : uses
+
+GenreRepositoryJpaImpl ..|> IGenreRepository : implements
+GenreRepositoryJpaImpl "1" ..> "1" IGenreRepositoryJpa : uses
+GenreRepositoryJpaImpl "1" ..> "1" GenreAssembler : uses
+
+IGenreRepositoryJpa --|> JpaRepository
+JpaRepository "1" ..> "1" DataBase : queries
+
+GenreAssembler "1" ..> "0..*" GenreDM : reads
+GenreAssembler "1" ..> "1" GenreFactory : uses
+
+GenreFactory "1" ..> "0..*" Genre : creates
+
+Genre "1" --> "1" GenreId : has
+GenreDM "1" --> "1" GenreId : has
+
+@enduml
