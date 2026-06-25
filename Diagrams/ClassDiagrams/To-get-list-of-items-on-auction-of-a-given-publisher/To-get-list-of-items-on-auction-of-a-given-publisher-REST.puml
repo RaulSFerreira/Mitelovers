@@ -7,80 +7,67 @@ skinparam shadowing false
 skinparam nodesep 90
 skinparam ranksep 120
 skinparam padding 6
-skinparam packageStyle rectangle
 
 ' ===== UI (Frontend) =====
-package "UI" #F4F6F7 {
-    class UI {
-    }
+class UI {
 }
 
 ' ===== Interface Adapters (REST) =====
-package "controller.controllerREST" #D4E6F1 {
-    class AuctionRESTController {
-        + getAuctions(genreId, authorId, publisherId, bibliographicalDataId, listingId, sortByDeadline) : ResponseEntity<List<AuctionDTO>>
-    }
-    class AuctionLinkProvider {
-        + getPublicLinks() : List<Link>
-    }
+class AuctionRESTController {
+    + getAuctions(genreId, authorId, publisherId, bibliographicalDataId, listingId, sortByDeadline) : ResponseEntity<List<AuctionDTO>>
+}
+class AuctionLinkProvider {
+    + getPublicLinks() : List<Link>
 }
 
 ' ===== DTO / Mapper =====
-package "dto.auction" #D1F2EB {
-    class AuctionMapper {
-        + toDTOs(auctions : List<Auction>, listingMap : Map<ListingId, Listing>) : List<AuctionDTO>
-        + toPublisherId(publisherId : String) : PublisherID
-    }
-    class AuctionDTO {
-        + auctionId : String
-        + listingTitle : String
-        + auctionStatus : String
-        + currentHighestBid : BigDecimal
-        + numberOfBids : int
-    }
+class AuctionMapper {
+    + toDTOs(auctions : List<Auction>, listingMap : Map<ListingId, Listing>) : List<AuctionDTO>
+    + toPublisherId(publisherId : String) : PublisherID
+}
+class AuctionDTO {
+    + auctionId : String
+    + listingTitle : String
+    + auctionStatus : String
+    + currentHighestBid : BigDecimal
+    + numberOfBids : int
 }
 
 ' ===== Application (Services) =====
-package "services" #D5F5E3 {
-    class AuctionService {
-        + findAuctions(genreId, authorId, publisherId, bibliographicalDataId, listingId, sortByDeadline) : List<Auction>
-    }
-    class ListingService {
-        + findById(listingId : ListingId) : Listing
-    }
+class AuctionService {
+    + findAuctions(genreId, authorId, publisherId, bibliographicalDataId, listingId, sortByDeadline) : List<Auction>
+}
+class ListingService {
+    + findById(listingId : ListingId) : Listing
 }
 
 ' ===== Domain (ports + entities) =====
-package "domain" #FDEBD0 {
-    interface IEditionRepository {
-        + findIdsByPublisherId(id : PublisherID) : List<EditionId>
-    }
-    interface IPublicationSampleRepository {
-        + findIdsByEditionIdIn(ids : List<EditionId>) : List<PublicationSampleId>
-    }
-    interface IListingRepository {
-        + findAllByAuctionAndPublicationSampleIdIn(ids : List<PublicationSampleId>) : List<Listing>
-    }
-    interface IAuctionRepository {
-        + findByListingIdIn(listingIds : List<ListingId>) : List<Auction>
-    }
-    class Auction {
-        + id() : AuctionId
-        + getListingId() : ListingId
-    }
-    class Listing {
-        + id() : ListingId
-        + getListingTitle() : String
-    }
+interface IEditionRepository {
+    + findIdsByPublisherId(id : PublisherID) : List<EditionId>
+}
+interface IPublicationSampleRepository {
+    + findIdsByEditionIdIn(ids : List<EditionId>) : List<PublicationSampleId>
+}
+interface IListingRepository {
+    + findAllByAuctionAndPublicationSampleIdIn(ids : List<PublicationSampleId>) : List<Listing>
+}
+interface IAuctionRepository {
+    + findByListingIdIn(listingIds : List<ListingId>) : List<Auction>
+}
+class Auction {
+    + id() : AuctionId
+    + getListingId() : ListingId
+}
+class Listing {
+    + id() : ListingId
+    + getListingTitle() : String
 }
 
 ' ===== Infrastructure (JPA) =====
-package "persistence.repositoryjpa" #FADBD8 {
-    class AuctionRepositoryJPAImpl
-    class EditionRepositoryJPAImpl
-    class PublicationSampleRepositoryJpaImpl
-    class ListingRepositoryJpaImpl
-}
+class AuctionRepositoryJPAImpl
+class EditionRepositoryJPAImpl
+class PublicationSampleRepositoryJpaImpl
+class ListingRepositoryJpaImpl
 
 class DataBase
 
@@ -94,7 +81,10 @@ AuctionRESTController ..> AuctionMapper : maps to DTOs
 AuctionRESTController ..> AuctionDTO : returns
 
 AuctionMapper ..> Auction : reads
+AuctionMapper ..> Listing : reads title
 AuctionMapper ..> AuctionDTO : creates
+
+ListingService ..> Listing : returns
 
 AuctionService ..> IEditionRepository : resolves edition ids
 AuctionService ..> IPublicationSampleRepository : resolves sample ids
