@@ -1,0 +1,36 @@
+@startuml
+
+autonumber
+hide footbox
+title User Persistence In-Memory
+
+participant ":IUser\nRepository" as UserRepo
+participant ":UserRepository\nMem" as RepoMem
+participant "_userList:\nList<User>" as Users
+
+ref over UserRepo
+    [[CLI/4.MapCollectionsToDTO.puml Back to CLI DTO mapping]]
+    [[REST/3.BuildDTOsAndLinks.puml Back to REST DTO mapping]]
+end ref
+
+UserRepo -> RepoMem : findByID(userId)
+activate UserRepo
+activate RepoMem
+
+loop for each user
+    RepoMem -> Users : user.id().equals(userId)
+    activate Users
+    Users --> RepoMem : boolean
+    deactivate Users
+end
+
+alt match found
+    RepoMem --> UserRepo : Optional.of(user)
+else match not found
+    RepoMem --> UserRepo : Optional.empty()
+end
+
+deactivate RepoMem
+deactivate UserRepo
+
+@enduml

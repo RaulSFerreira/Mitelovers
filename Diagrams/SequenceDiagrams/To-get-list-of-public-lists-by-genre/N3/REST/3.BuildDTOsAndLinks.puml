@@ -1,0 +1,61 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - Build public collection REST DTOs and links
+
+participant ":CollectionOfPublications\nRESTController" as Ctrl
+participant ":CollectionOfPublications\nService" as Service
+participant ":IUser\nRepository" as UserRepo
+participant ":CollectionOfPublications\nMapper" as Mapper
+participant "response:\nList<PublicCollectionOfPublicationsDTO>" as Response
+participant "dto:\nPublicCollectionOfPublicationsDTO" as DTO
+participant ":CollectionOfPublications\nLinkProvider" as LinkProvider
+
+ref over Ctrl
+    [[1.MainDiagram.puml Back to REST main diagram]]
+end ref
+
+Ctrl -->> Response ** : <<create>>
+
+loop for each collection
+    Ctrl -> Service : getUserName(collection.getOwnerId())
+    activate Service
+    Service -> UserRepo : findByID(ownerId)
+    activate UserRepo
+    UserRepo ->o] : find owner
+    ref over UserRepo
+        [[../UserPersistenceJPA.puml User Persistence JPA]]
+        [[../UserPersistenceMem.puml User Persistence In-Memory]]
+    end ref
+    UserRepo <--o] : owner data
+    UserRepo --> Service : Optional<User>
+    deactivate UserRepo
+
+    alt owner not found
+        Service --> Ctrl : UsernameNotFoundException
+        deactivate Service
+        Ctrl -->o] : 500 Internal Server Error
+    else owner found
+        Service --> Ctrl : ownerName
+        deactivate Service
+
+        Ctrl -> Mapper : toPublicDTO(collection, ownerName)
+        activate Mapper
+        Mapper -->> DTO ** : <<create>>(collectionId, collectionName,\nownerName, publicUntil)
+        Mapper --> Ctrl : dto
+        deactivate Mapper
+
+        Ctrl -> Ctrl : add self link to getCollectionById(collection.id())
+        Ctrl -> Response : add(dto)
+    end
+end
+
+Ctrl -> LinkProvider : getPublicLinks()
+activate LinkProvider
+LinkProvider --> Ctrl : publicLinks
+deactivate LinkProvider
+Ctrl -> Ctrl : response.forEach(dto -> links.forEach(dto::add))
+Ctrl -->o] : response
+
+@enduml

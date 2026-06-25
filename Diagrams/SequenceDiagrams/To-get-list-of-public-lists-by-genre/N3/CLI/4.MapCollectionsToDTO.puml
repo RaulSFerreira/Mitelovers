@@ -1,0 +1,45 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - Map public collections to CLI DTOs
+
+participant ":US020CollectionOfPublications\nDTOMapper" as Mapper
+participant ":IUser\nRepository" as UserRepo
+participant "publicCollectionDTOs:\nList<US020CollectionOfPublicationsDTO>" as DTOs
+participant "collectionDTO:\nUS020CollectionOfPublicationsDTO" as DTO
+
+ref over Mapper
+    [[1.MainDiagram.puml Back to CLI main diagram]]
+end ref
+
+Mapper -->> DTOs ** : <<create>>
+
+loop for each collection
+    Mapper -> Mapper : collection.getCollectionName()
+    Mapper -> Mapper : collection.getOwnerId()
+    Mapper -> UserRepo : findByID(ownerId)
+    activate UserRepo
+    UserRepo ->o] : find owner
+    ref over UserRepo
+        [[../UserPersistenceJPA.puml User Persistence JPA]]
+        [[../UserPersistenceMem.puml User Persistence In-Memory]]
+    end ref
+    UserRepo <--o] : owner data
+    UserRepo --> Mapper : Optional<User>
+    deactivate UserRepo
+
+    alt owner not found
+        Mapper -->o] : IllegalStateException
+    else owner found
+        Mapper -> Mapper : user.getUserName()
+        Mapper -> Mapper : collectionName.trim()
+        Mapper -> Mapper : ownerName.trim()
+        Mapper -->> DTO ** : <<create>>(collectionName, ownerName)
+        Mapper -> DTOs : add(collectionDTO)
+    end
+end
+
+Mapper -->o] : publicCollectionDTOs
+
+@enduml

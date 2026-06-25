@@ -1,0 +1,45 @@
+@startuml
+
+autonumber
+hide footbox
+title Collection Of Publications Persistence In-Memory
+
+participant ":ICollectionOfPublications\nRepository" as CollectionRepo
+participant ":CollectionOfPublications\nRepositoryMem" as RepoMem
+participant "_collectionOfPublicationsList:\nList<CollectionOfPublications>" as Collections
+
+ref over CollectionRepo
+    [[CLI/3.FindPublicCollectionsByGenre.puml Back to CLI collection lookup]]
+    [[REST/2.FindPublicCollectionsByGenre.puml Back to REST collection lookup]]
+end ref
+
+CollectionRepo -> RepoMem : findPublicCollectionsByGenreId(genreId)
+activate CollectionRepo
+activate RepoMem
+
+loop for each collection
+    RepoMem -> Collections : collection.getCollectionGenre().equals(genreId)
+    activate Collections
+    Collections --> RepoMem : sameGenre
+    deactivate Collections
+    RepoMem -> Collections : !collection.getIsPrivate()
+    activate Collections
+    Collections --> RepoMem : isPublicFlag
+    deactivate Collections
+
+    alt same genre and not private
+        RepoMem -> RepoMem : add(collection)
+    end
+end
+
+note over RepoMem
+Current in-memory implementation does not call
+isCurrentlyPublic(), so an expired publicUntil value
+is not filtered here.
+end note
+
+RepoMem --> CollectionRepo : publicCollections
+deactivate RepoMem
+deactivate CollectionRepo
+
+@enduml

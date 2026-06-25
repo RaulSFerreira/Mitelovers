@@ -1,0 +1,43 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - Get genres (CLI)
+
+participant ":PublicListByGenre\nController" as Ctrl
+participant ":IGenre\nRepository" as GenreRepo
+participant ":US013Genre\nMapper" as GenreMapper
+participant "genreDTOs:\nList<US013GenreDTO>" as GenreDTOs
+participant "genreDTO:\nUS013GenreDTO" as GenreDTO
+
+ref over Ctrl
+    [[1.MainDiagram.puml Back to CLI main diagram]]
+end ref
+
+Ctrl -> GenreRepo : findAll()
+activate GenreRepo
+GenreRepo ->o] : retrieve genres
+ref over GenreRepo
+    [[../GenrePersistenceJPA.puml Genre Persistence JPA]]
+    [[../GenrePersistenceMem.puml Genre Persistence In-Memory]]
+end ref
+GenreRepo <--o] : genre data
+GenreRepo --> Ctrl : genres
+deactivate GenreRepo
+
+Ctrl -> GenreMapper ** : new()
+Ctrl -> GenreMapper : toDTOList(genres)
+activate GenreMapper
+GenreMapper -->> GenreDTOs ** : <<create>>
+
+loop for each genre
+    GenreMapper -> GenreMapper : genre.id().getID()
+    GenreMapper -> GenreMapper : genre.getGenreType()
+    GenreMapper -->> GenreDTO ** : <<create>>(genreId, genreName)
+    GenreMapper -> GenreDTOs : add(genreDTO)
+end
+
+GenreMapper --> Ctrl : genreDTOs
+deactivate GenreMapper
+
+@enduml

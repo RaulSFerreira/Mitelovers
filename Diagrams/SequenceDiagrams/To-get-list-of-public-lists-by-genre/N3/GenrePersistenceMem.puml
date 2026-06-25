@@ -1,0 +1,26 @@
+@startuml
+
+autonumber
+hide footbox
+title Genre Persistence In-Memory
+
+participant ":IGenre\nRepository" as GenreRepo
+participant ":GenreRepository\nMem" as RepoMem
+participant "_genres:\nList<Genre>" as Genres
+
+ref over GenreRepo
+    [[CLI/2.GetGenres.puml Back to CLI get genres]]
+end ref
+
+GenreRepo -> RepoMem : findAll()
+activate GenreRepo
+activate RepoMem
+RepoMem -> Genres : List.copyOf(_genres)
+activate Genres
+Genres --> RepoMem : genres
+deactivate Genres
+RepoMem --> GenreRepo : genres
+deactivate RepoMem
+deactivate GenreRepo
+
+@enduml

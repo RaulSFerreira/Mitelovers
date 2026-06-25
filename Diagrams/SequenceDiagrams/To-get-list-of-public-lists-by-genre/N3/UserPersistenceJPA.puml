@@ -1,0 +1,51 @@
+@startuml
+
+autonumber
+hide footbox
+title User Persistence JPA
+
+participant ":IUser\nRepository" as UserRepo
+participant ":UserRepository\nJPAImpl" as RepoImpl
+participant ":IUser\nRepositoryJPA" as RepoJPA
+participant ":User\nAssembler" as Assembler
+participant ":User\nFactory" as Factory
+participant "user:\nUser" as User
+database "Database" as DB
+
+ref over UserRepo
+    [[CLI/4.MapCollectionsToDTO.puml Back to CLI DTO mapping]]
+    [[REST/3.BuildDTOsAndLinks.puml Back to REST DTO mapping]]
+end ref
+
+UserRepo -> RepoImpl : findByID(userId)
+activate UserRepo
+activate RepoImpl
+RepoImpl -> RepoJPA : findById(userId)
+activate RepoJPA
+RepoJPA -> DB : SELECT * FROM users WHERE id = ?
+activate DB
+DB --> RepoJPA : user data
+deactivate DB
+
+alt user not found
+    RepoJPA --> RepoImpl : Optional.empty()
+    RepoImpl --> UserRepo : Optional.empty()
+else user found
+    RepoJPA --> RepoImpl : Optional<UserDM>
+    RepoImpl -> Assembler : toDomain(userDM)
+    activate Assembler
+    Assembler -> Factory : create(id, userName, profile, userRoles)
+    activate Factory
+    Factory -->> User ** : <<create>>
+    Factory --> Assembler : user
+    deactivate Factory
+    Assembler --> RepoImpl : user
+    deactivate Assembler
+    RepoImpl --> UserRepo : Optional<User>
+end
+
+deactivate RepoJPA
+deactivate RepoImpl
+deactivate UserRepo
+
+@enduml

@@ -1,0 +1,61 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - To get public lists by genre
+
+actor User
+participant "Frontend" as FE
+participant "Backend" as BE
+database "Database" as DB
+
+' ==========================================
+' 1 - Get the official genres
+' ==========================================
+
+User -> FE : I want to see public lists\nof a given genre
+activate FE
+FE -> BE : GET /genres
+activate BE
+BE -> DB : SELECT * FROM genres
+activate DB
+DB --> BE : genre data
+deactivate DB
+BE --> FE : 200 OK\nbody: list of genres
+deactivate BE
+FE --> User : Select a genre
+deactivate FE
+
+' ==========================================
+' 2 - Get public collections by genre
+' ==========================================
+
+User -> FE : selected genre
+activate FE
+FE -> BE : GET /collection-of-publications/public/genre/{genreId}
+activate BE
+BE -> DB : SELECT * FROM collectionsOfPublications\nWHERE collection_genre_id = ?\nAND is_private = false
+activate DB
+DB --> BE : collection data
+deactivate DB
+
+loop for each currently public collection
+    BE -> DB : SELECT * FROM users WHERE id = ?
+    activate DB
+    DB --> BE : owner data
+    deactivate DB
+end
+
+alt invalid genre identifier
+    BE --> FE : 400 Bad Request
+else unexpected owner/persistence failure
+    BE --> FE : 500 Internal Server Error
+else request successful
+    BE --> FE : 200 OK\nbody: public collection DTOs
+end
+
+deactivate BE
+FE --> User : Show public lists\n(name and owner)
+deactivate FE
+
+@enduml

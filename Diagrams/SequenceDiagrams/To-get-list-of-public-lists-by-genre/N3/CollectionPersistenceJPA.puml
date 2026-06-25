@@ -1,0 +1,59 @@
+@startuml
+
+autonumber
+hide footbox
+title Collection Of Publications Persistence JPA
+
+participant ":ICollectionOfPublications\nRepository" as CollectionRepo
+participant ":CollectionOfPublications\nRepositoryJpaImpl" as RepoImpl
+participant ":ICollectionOfPublications\nRepositoryJpa" as RepoJPA
+participant ":CollectionOfPublications\nAssembler" as Assembler
+participant ":CollectionOfPublications\nFactory" as Factory
+participant "collection:\nCollectionOfPublications" as Collection
+database "Database" as DB
+
+ref over CollectionRepo
+    [[CLI/3.FindPublicCollectionsByGenre.puml Back to CLI collection lookup]]
+    [[REST/2.FindPublicCollectionsByGenre.puml Back to REST collection lookup]]
+end ref
+
+CollectionRepo -> RepoImpl : findPublicCollectionsByGenreId(genreId)
+activate CollectionRepo
+activate RepoImpl
+RepoImpl -> RepoJPA : findByGenreIdAndIsPrivateFalse(genreId)
+activate RepoJPA
+RepoJPA -> DB : SELECT * FROM collectionsOfPublications\nWHERE collection_genre_id = ?\nAND is_private = false
+activate DB
+DB --> RepoJPA : collection data
+deactivate DB
+RepoJPA --> RepoImpl : List<CollectionOfPublicationsDM>
+deactivate RepoJPA
+
+loop for each collectionDM
+    RepoImpl -> Assembler : toDomain(collectionDM)
+    activate Assembler
+    Assembler -> Factory : create(id, name, genreId, ownerId,\nisPrivate, publicUntil)
+    activate Factory
+    Factory -->> Collection ** : <<create>>
+    Factory --> Assembler : collection
+    deactivate Factory
+    Assembler --> RepoImpl : collection
+    deactivate Assembler
+
+    RepoImpl -> Collection : isCurrentlyPublic()
+    activate Collection
+    alt collection is permanently public
+        Collection --> RepoImpl : true
+    else publicUntil is after today
+        Collection --> RepoImpl : true
+    else publicUntil is expired
+        Collection --> RepoImpl : false
+    end
+    deactivate Collection
+end
+
+RepoImpl --> CollectionRepo : currentlyPublicCollections
+deactivate RepoImpl
+deactivate CollectionRepo
+
+@enduml

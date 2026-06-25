@@ -1,0 +1,32 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - Find public collections by genre (REST)
+
+participant ":CollectionOfPublications\nService" as Service
+participant ":ICollectionOfPublications\nRepository" as CollectionRepo
+
+ref over Service
+    [[1.MainDiagram.puml Back to REST main diagram]]
+end ref
+
+Service -> Service : requireNonNull(genreId)
+
+alt genreId is null
+    Service -->o] : IllegalArgumentException\n(controller returns 400)
+else genreId is valid
+    Service -> CollectionRepo : findPublicCollectionsByGenreId(genreId)
+    activate CollectionRepo
+    CollectionRepo ->o] : retrieve public collections
+    ref over CollectionRepo
+        [[../CollectionPersistenceJPA.puml Collection Persistence JPA]]
+        [[../CollectionPersistenceMem.puml Collection Persistence In-Memory]]
+    end ref
+    CollectionRepo <--o] : collection data
+    CollectionRepo --> Service : publicCollections
+    deactivate CollectionRepo
+    Service -->o] : publicCollections
+end
+
+@enduml

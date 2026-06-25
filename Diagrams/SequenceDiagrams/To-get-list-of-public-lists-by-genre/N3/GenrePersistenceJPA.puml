@@ -1,0 +1,47 @@
+@startuml
+
+autonumber
+hide footbox
+title Genre Persistence JPA
+
+participant ":IGenre\nRepository" as GenreRepo
+participant ":GenreRepository\nJpaImpl" as RepoImpl
+participant ":IGenre\nRepositoryJpa" as RepoJPA
+participant ":Genre\nAssembler" as Assembler
+participant ":Genre\nFactory" as Factory
+participant "genre:\nGenre" as Genre
+database "Database" as DB
+
+ref over GenreRepo
+    [[CLI/2.GetGenres.puml Back to CLI get genres]]
+end ref
+
+GenreRepo -> RepoImpl : findAll()
+activate GenreRepo
+activate RepoImpl
+RepoImpl -> RepoJPA : findAll()
+activate RepoJPA
+RepoJPA -> DB : SELECT * FROM genres
+activate DB
+DB --> RepoJPA : genre data
+deactivate DB
+RepoJPA --> RepoImpl : List<GenreDM>
+deactivate RepoJPA
+
+loop for each genreDM
+    RepoImpl -> Assembler : toDomain(genreDM)
+    activate Assembler
+    Assembler -> Factory : create(dm.id, dm.genreType)
+    activate Factory
+    Factory -->> Genre ** : <<create>>
+    Factory --> Assembler : genre
+    deactivate Factory
+    Assembler --> RepoImpl : genre
+    deactivate Assembler
+end
+
+RepoImpl --> GenreRepo : genres
+deactivate RepoImpl
+deactivate GenreRepo
+
+@enduml

@@ -1,0 +1,84 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - To get public lists by genre (REST - Full Diagram)
+
+participant ":Router" as Router
+participant ":CollectionOfPublications\nRESTController" as Ctrl
+participant ":CollectionOfPublications\nMapper" as Mapper
+participant ":CollectionOfPublications\nService" as Service
+participant ":ICollectionOfPublications\nRepository" as CollectionRepo
+participant ":IUser\nRepository" as UserRepo
+participant "response:\nList<PublicCollectionOfPublicationsDTO>" as Response
+participant "dto:\nPublicCollectionOfPublicationsDTO" as DTO
+participant ":CollectionOfPublications\nLinkProvider" as LinkProvider
+
+[o-> Router : GET /collection-of-publications/public/genre/{genreId}
+activate Router
+Router -> Ctrl : findPublicCollectionsByGenreId(genreId)
+activate Ctrl
+
+Ctrl -> Mapper : toGenreId(genreId)
+activate Mapper
+
+alt genreId is null or blank
+    Mapper --> Ctrl : IllegalArgumentException
+    deactivate Mapper
+    Ctrl --> Router : 400 Bad Request
+else genreId is valid
+    Mapper --> Ctrl : genreIdVO
+    deactivate Mapper
+
+    Ctrl -> Service : findPublicCollectionsByGenreId(genreIdVO)
+    activate Service
+    Service -> CollectionRepo : findPublicCollectionsByGenreId(genreIdVO)
+    activate CollectionRepo
+    CollectionRepo ->o] : retrieve public collections by genre
+    CollectionRepo <--o] : collection data
+    CollectionRepo --> Service : publicCollections
+    deactivate CollectionRepo
+    Service --> Ctrl : publicCollections
+    deactivate Service
+
+    Ctrl -->> Response ** : <<create>>
+    loop for each collection
+        Ctrl -> Service : getUserName(collection.getOwnerId())
+        activate Service
+        Service -> UserRepo : findByID(ownerId)
+        activate UserRepo
+        UserRepo ->o] : find owner
+        UserRepo <--o] : owner data
+        UserRepo --> Service : Optional<User>
+        deactivate UserRepo
+
+        alt owner not found
+            Service --> Ctrl : UsernameNotFoundException
+            deactivate Service
+            Ctrl --> Router : 500 Internal Server Error
+        else owner found
+            Service --> Ctrl : ownerName
+            deactivate Service
+            Ctrl -> Mapper : toPublicDTO(collection, ownerName)
+            activate Mapper
+            Mapper -->> DTO ** : <<create>>(collectionId, collectionName,\nownerName, publicUntil)
+            Mapper --> Ctrl : dto
+            deactivate Mapper
+            Ctrl -> Ctrl : add self link to getCollectionById(collection.id())
+            Ctrl -> Response : add(dto)
+        end
+    end
+
+    Ctrl -> LinkProvider : getPublicLinks()
+    activate LinkProvider
+    LinkProvider --> Ctrl : find-all-public,\nfind-public-by-genre,\nfind-by-id links
+    deactivate LinkProvider
+    Ctrl -> Ctrl : response.forEach(dto -> links.forEach(dto::add))
+    Ctrl --> Router : 200 OK\nbody: response
+end
+
+deactivate Ctrl
+[o<-- Router : HTTP response
+deactivate Router
+
+@enduml

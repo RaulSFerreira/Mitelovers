@@ -1,0 +1,28 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - To get public lists by genre
+
+actor User
+participant ":System" as System
+
+User -> System : I want to see publicly published\nlists of a given genre
+activate System
+System --> User : Select a genre
+deactivate System
+
+User -> System : selected genre
+activate System
+
+alt public lists exist
+    System --> User : List of public lists\n(name and owner)
+else no public lists exist
+    System --> User : No public lists found\nfor the selected genre
+else invalid genre
+    System --> User : Invalid genre
+end
+
+deactivate System
+
+@enduml

@@ -1,0 +1,54 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - To get public lists by genre (CLI - Main Diagram)
+
+actor User
+participant ":UI" as UI
+participant ":PublicListByGenre\nController" as Ctrl
+participant ":CollectionOfPublications\nService" as Service
+participant ":US020CollectionOfPublications\nDTOMapper" as CollectionMapper
+
+User -> UI : I want to see public lists\nof a given genre
+activate UI
+UI -> Ctrl : getGenres()
+activate Ctrl
+
+ref over Ctrl
+    [[2.GetGenres.puml Get genres]]
+end ref
+
+Ctrl --> UI : genreDTOs
+deactivate Ctrl
+UI --> User : Select a genre
+deactivate UI
+
+User -> UI : selectedGenreId
+activate UI
+UI -> Ctrl : getPublicListsByGenre(selectedGenreId)
+activate Ctrl
+
+Ctrl -> Service : findPublicCollectionsByGenreId(selectedGenreId)
+activate Service
+ref over Service
+    [[3.FindPublicCollectionsByGenre.puml Find currently public collections]]
+end ref
+Service --> Ctrl : publicCollections
+deactivate Service
+
+Ctrl -> CollectionMapper ** : new(userRepository)
+Ctrl -> CollectionMapper : toDTO(publicCollections)
+activate CollectionMapper
+ref over CollectionMapper
+    [[4.MapCollectionsToDTO.puml Resolve owners and map collections]]
+end ref
+CollectionMapper --> Ctrl : publicCollectionDTOs
+deactivate CollectionMapper
+
+Ctrl --> UI : publicCollectionDTOs
+deactivate Ctrl
+UI --> User : Show public lists\n(name and owner)
+deactivate UI
+
+@enduml

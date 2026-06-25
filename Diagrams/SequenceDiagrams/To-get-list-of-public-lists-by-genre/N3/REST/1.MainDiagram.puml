@@ -1,0 +1,40 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - To get public lists by genre (REST - Main Diagram)
+
+participant ":Router" as Router
+participant ":CollectionOfPublications\nRESTController" as Ctrl
+participant ":CollectionOfPublications\nMapper" as Mapper
+participant ":CollectionOfPublications\nService" as Service
+participant ":CollectionOfPublications\nLinkProvider" as LinkProvider
+
+[o-> Router : GET /collection-of-publications/public/genre/{genreId}
+activate Router
+Router -> Ctrl : findPublicCollectionsByGenreId(genreId)
+activate Ctrl
+
+Ctrl -> Mapper : toGenreId(genreId)
+activate Mapper
+Mapper --> Ctrl : genreIdVO
+deactivate Mapper
+
+Ctrl -> Service : findPublicCollectionsByGenreId(genreIdVO)
+activate Service
+ref over Service
+    [[2.FindPublicCollectionsByGenre.puml Find currently public collections]]
+end ref
+Service --> Ctrl : publicCollections
+deactivate Service
+
+ref over Ctrl, Mapper, Service, LinkProvider
+    [[3.BuildDTOsAndLinks.puml Resolve owners and build REST DTOs]]
+end ref
+
+Ctrl --> Router : 200 OK\nbody: public collection DTOs
+deactivate Ctrl
+[o<-- Router : HTTP response
+deactivate Router
+
+@enduml

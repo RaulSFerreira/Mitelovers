@@ -1,0 +1,97 @@
+@startuml
+
+autonumber
+hide footbox
+title US020 - To get public lists by genre (CLI - Full Diagram)
+
+actor User
+participant ":UI" as UI
+participant ":PublicListByGenre\nController" as Ctrl
+participant ":IGenre\nRepository" as GenreRepo
+participant ":US013Genre\nMapper" as GenreMapper
+participant "genreDTOs:\nList<US013GenreDTO>" as GenreDTOs
+participant ":CollectionOfPublications\nService" as Service
+participant ":ICollectionOfPublications\nRepository" as CollectionRepo
+participant ":US020CollectionOfPublications\nDTOMapper" as CollectionMapper
+participant ":IUser\nRepository" as UserRepo
+participant "publicCollectionDTOs:\nList<US020CollectionOfPublicationsDTO>" as CollectionDTOs
+
+User -> UI : I want to see public lists\nof a given genre
+activate UI
+UI -> Ctrl : getGenres()
+activate Ctrl
+Ctrl -> GenreRepo : findAll()
+activate GenreRepo
+GenreRepo ->o] : retrieve genres
+GenreRepo <--o] : genre data
+GenreRepo --> Ctrl : genres
+deactivate GenreRepo
+
+Ctrl -> GenreMapper ** : new()
+Ctrl -> GenreMapper : toDTOList(genres)
+activate GenreMapper
+GenreMapper -->> GenreDTOs ** : <<create>>
+loop for each genre
+    GenreMapper -> GenreMapper : toDTO(genre)
+    GenreMapper -> GenreDTOs : add(genreDTO)
+end
+GenreMapper --> Ctrl : genreDTOs
+deactivate GenreMapper
+Ctrl --> UI : genreDTOs
+deactivate Ctrl
+UI --> User : Select a genre
+deactivate UI
+
+User -> UI : selectedGenreId
+activate UI
+UI -> Ctrl : getPublicListsByGenre(selectedGenreId)
+activate Ctrl
+
+alt selectedGenreId is null
+    Ctrl --> UI : IllegalArgumentException
+    UI --> User : Invalid genre
+else selectedGenreId is valid
+    Ctrl -> Service : findPublicCollectionsByGenreId(selectedGenreId)
+    activate Service
+    Service -> CollectionRepo : findPublicCollectionsByGenreId(selectedGenreId)
+    activate CollectionRepo
+    CollectionRepo ->o] : retrieve public collections by genre
+    CollectionRepo <--o] : collection data
+    CollectionRepo --> Service : publicCollections
+    deactivate CollectionRepo
+    Service --> Ctrl : publicCollections
+    deactivate Service
+
+    Ctrl -> CollectionMapper ** : new(userRepository)
+    Ctrl -> CollectionMapper : toDTO(publicCollections)
+    activate CollectionMapper
+    CollectionMapper -->> CollectionDTOs ** : <<create>>
+
+    loop for each collection
+        CollectionMapper -> UserRepo : findByID(collection.getOwnerId())
+        activate UserRepo
+        UserRepo ->o] : find owner
+        UserRepo <--o] : owner data
+        UserRepo --> CollectionMapper : Optional<User>
+        deactivate UserRepo
+
+        alt owner not found
+            CollectionMapper --> Ctrl : IllegalStateException
+            Ctrl --> UI : error
+            UI --> User : Unable to resolve collection owner
+        else owner found
+            CollectionMapper -> CollectionMapper : new US020CollectionOfPublicationsDTO(\ncollectionName.trim(), ownerName.trim())
+            CollectionMapper -> CollectionDTOs : add(collectionDTO)
+        end
+    end
+
+    CollectionMapper --> Ctrl : publicCollectionDTOs
+    deactivate CollectionMapper
+    Ctrl --> UI : publicCollectionDTOs
+    UI --> User : Show public lists\n(name and owner)
+end
+
+deactivate Ctrl
+deactivate UI
+
+@enduml
