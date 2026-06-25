@@ -1,0 +1,185 @@
+@startuml
+title US020 - To get public lists by genre (REST)
+
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+
+allowmixing
+
+package "adapters" {
+    class CollectionOfPublicationsRESTController {
+        - collectionService: CollectionOfPublicationsService
+        - linkProvider: CollectionOfPublicationsLinkProvider
+        + findPublicCollectionsByGenreId(genreId: String):\nResponseEntity<List<PublicCollectionOfPublicationsDTO>>
+    }
+
+    class CollectionOfPublicationsMapper <<static>> {
+        + toGenreId(genreId: String): GenreId
+        + toPublicDTO(collection: CollectionOfPublications,\nownerName: String): PublicCollectionOfPublicationsDTO
+    }
+
+    class PublicCollectionOfPublicationsDTO {
+        - collectionId: String
+        - collectionName: String
+        - ownerName: String
+        - publicUntil: LocalDate
+    }
+
+    class CollectionOfPublicationsLinkProvider {
+        - collectionPolicy: CollectionOfPublicationsAuthorizationPolicy
+        - userRepository: IUserRepository
+        + getPublicLinks(): List<Link>
+    }
+
+    package "collection" {
+        class CollectionOfPublicationsRepositoryJpaImpl {
+            - collectionRepositoryJpa: ICollectionOfPublicationsRepositoryJpa
+            - assembler: CollectionOfPublicationsAssembler
+            + findPublicCollectionsByGenreId(genreId: GenreId): List<CollectionOfPublications>
+        }
+
+        class CollectionOfPublicationsAssembler {
+            - factory: CollectionOfPublicationsFactory
+            + toDomain(dm: CollectionOfPublicationsDM): CollectionOfPublications
+        }
+    }
+
+    package "user" {
+        class UserRepositoryJPAImpl {
+            - userRepositoryJpa: IUserRepositoryJPA
+            - assembler: UserAssembler
+            + findByID(userId: UserId): Optional<User>
+        }
+
+        class UserAssembler {
+            - userFactory: UserFactory
+            + toDomain(dm: UserDM): User
+        }
+    }
+}
+
+package "application" {
+    class CollectionOfPublicationsService {
+        - collectionRepository: ICollectionOfPublicationsRepository
+        - userRepository: IUserRepository
+        + findPublicCollectionsByGenreId(genreId: GenreId): List<CollectionOfPublications>
+        + getUserName(userId: UserId): String
+    }
+
+    class CollectionOfPublicationsAuthorizationPolicy {
+        + canCreateCollectionOfPublications(user: User): boolean
+        + canViewOwnCollections(user: User): boolean
+    }
+}
+
+package "domain" {
+    package "collection" {
+        interface ICollectionOfPublicationsRepository {
+            + findPublicCollectionsByGenreId(genreId: GenreId): List<CollectionOfPublications>
+        }
+
+        class CollectionOfPublicationsFactory {
+            + create(id: CollectionOfPublicationsId, name: String,\ngenreId: GenreId, userId: UserId,\nisPrivate: boolean, publicUntil: LocalDate): CollectionOfPublications
+        }
+
+        class CollectionOfPublications <<Aggregate Root>> {
+            - id: CollectionOfPublicationsId
+            - collectionName: String
+            - collectionGenreId: GenreId
+            - ownerId: UserId
+            - isPrivate: boolean
+            - publicUntil: LocalDate
+            + id(): CollectionOfPublicationsId
+            + getCollectionName(): String
+            + getOwnerId(): UserId
+            + getPublicUntil(): LocalDate
+            + isCurrentlyPublic(): boolean
+        }
+    }
+
+    package "user" {
+        interface IUserRepository {
+            + findByID(userId: UserId): Optional<User>
+        }
+
+        class UserFactory {
+            + create(userId: UserId, username: String,\nprofile: Profile, userRoles: Set<UserRole>): User
+        }
+
+        class User <<Aggregate Root>> {
+            - id: UserId
+            - userName: String
+            - userRoles: Set<UserRole>
+            + getUserName(): String
+            + getUserRoles(): Set<UserRole>
+        }
+    }
+}
+
+package "infrastructure / persistence" {
+    package "collection" {
+        interface ICollectionOfPublicationsRepositoryJpa {
+            + findByGenreIdAndIsPrivateFalse(genreId: GenreId): List<CollectionOfPublicationsDM>
+        }
+
+        class CollectionOfPublicationsDM <<Entity>> {
+            - id: CollectionOfPublicationsId
+            - collectionName: String
+            - genreId: GenreId
+            - ownerId: UserId
+            - isPrivate: boolean
+            - publicUntil: LocalDate
+        }
+    }
+
+    package "user" {
+        interface IUserRepositoryJPA {
+            + findById(userId: UserId): Optional<UserDM>
+        }
+
+        class UserDM <<Entity>> {
+            - id: UserId
+            - userName: String
+            - profile: Profile
+            - userRoles: Set<UserRole>
+        }
+    }
+
+    rectangle Database
+}
+
+CollectionOfPublicationsRESTController --> CollectionOfPublicationsService : uses
+CollectionOfPublicationsRESTController --> CollectionOfPublicationsMapper : maps
+CollectionOfPublicationsRESTController --> CollectionOfPublicationsLinkProvider : adds public links
+CollectionOfPublicationsRESTController ..> PublicCollectionOfPublicationsDTO : returns
+
+CollectionOfPublicationsMapper ..> CollectionOfPublications : reads
+CollectionOfPublicationsMapper ..> PublicCollectionOfPublicationsDTO : creates
+
+CollectionOfPublicationsService --> ICollectionOfPublicationsRepository : retrieves public collections
+CollectionOfPublicationsService --> IUserRepository : resolves owner name
+
+CollectionOfPublicationsLinkProvider --> CollectionOfPublicationsAuthorizationPolicy : owns policy
+CollectionOfPublicationsLinkProvider --> IUserRepository : owns user lookup
+CollectionOfPublicationsAuthorizationPolicy ..> User : checks role
+
+CollectionOfPublicationsRepositoryJpaImpl ..|> ICollectionOfPublicationsRepository : implements
+CollectionOfPublicationsRepositoryJpaImpl --> ICollectionOfPublicationsRepositoryJpa : delegates
+CollectionOfPublicationsRepositoryJpaImpl --> CollectionOfPublicationsAssembler : maps
+CollectionOfPublicationsAssembler --> CollectionOfPublicationsFactory : rehydrates
+CollectionOfPublicationsAssembler ..> CollectionOfPublicationsDM : maps
+CollectionOfPublicationsFactory ..> CollectionOfPublications : creates
+
+UserRepositoryJPAImpl ..|> IUserRepository : implements
+UserRepositoryJPAImpl --> IUserRepositoryJPA : delegates
+UserRepositoryJPAImpl --> UserAssembler : maps
+UserAssembler --> UserFactory : rehydrates
+UserAssembler ..> UserDM : maps
+UserFactory ..> User : creates
+
+ICollectionOfPublicationsRepositoryJpa --> CollectionOfPublicationsDM : retrieves
+IUserRepositoryJPA --> UserDM : retrieves
+ICollectionOfPublicationsRepositoryJpa --> Database : queries
+IUserRepositoryJPA --> Database : queries
+
+@enduml
