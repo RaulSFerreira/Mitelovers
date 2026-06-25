@@ -1,0 +1,110 @@
+@startuml
+title Class Diagram - US028 Get Items On Auction By Publisher (REST)
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+top to bottom direction
+skinparam shadowing false
+
+' ===== UI (Frontend) =====
+package "UI" #F4F6F7 {
+    class UI {
+    }
+}
+
+' ===== Interface Adapters (REST) =====
+package "controller.controllerREST" #D4E6F1 {
+    class AuctionRESTController {
+        + getAuctions(genreId, authorId, publisherId, bibliographicalDataId, listingId, sortByDeadline) : ResponseEntity<List<AuctionDTO>>
+    }
+    class AuctionLinkProvider {
+        + getPublicLinks() : List<Link>
+    }
+    class AuctionAuthorizationPolicy {
+        + canPlaceBid(user : User) : boolean
+    }
+}
+
+' ===== DTO / Mapper =====
+package "dto.auction" #D1F2EB {
+    class AuctionMapper {
+        + toDTOs(auctions : List<Auction>, listingMap : Map<ListingId, Listing>) : List<AuctionDTO>
+        + toPublisherId(publisherId : String) : PublisherID
+    }
+    class AuctionDTO {
+    }
+}
+
+' ===== Application (Services) =====
+package "services" #D5F5E3 {
+    class AuctionService {
+        + findAuctions(genreId, authorId, publisherId, bibliographicalDataId, listingId, sortByDeadline) : List<Auction>
+    }
+    class ListingService {
+        + findById(listingId : ListingId) : Listing
+    }
+}
+
+' ===== Domain (ports + entities) =====
+package "domain" #FDEBD0 {
+    interface IEditionRepository {
+        + findIdsByPublisherId(id : PublisherID) : List<EditionId>
+    }
+    interface IPublicationSampleRepository {
+        + findIdsByEditionIdIn(ids : List<EditionId>) : List<PublicationSampleId>
+    }
+    interface IListingRepository {
+        + findAllByAuctionAndPublicationSampleIdIn(ids : List<PublicationSampleId>) : List<Listing>
+    }
+    interface IAuctionRepository {
+        + findByListingIdIn(listingIds : List<ListingId>) : List<Auction>
+    }
+    class Auction {
+        + id() : AuctionId
+        + getListingId() : ListingId
+    }
+    class Listing {
+        + id() : ListingId
+        + getListingTitle() : String
+    }
+}
+
+' ===== Infrastructure (JPA) =====
+package "persistence.repositoryjpa" #FADBD8 {
+    class AuctionRepositoryJPAImpl
+    class EditionRepositoryJPAImpl
+    class PublicationSampleRepositoryJpaImpl
+    class ListingRepositoryJpaImpl
+}
+
+class DataBase
+
+' ===== Relations =====
+UI ..> AuctionRESTController
+
+AuctionRESTController ..> AuctionService
+AuctionRESTController ..> ListingService
+AuctionRESTController ..> AuctionLinkProvider
+AuctionRESTController ..> AuctionMapper
+AuctionRESTController ..> AuctionDTO : returns
+
+AuctionLinkProvider ..> AuctionAuthorizationPolicy
+AuctionMapper ..> Auction : reads
+AuctionMapper ..> AuctionDTO : creates
+
+AuctionService ..> IEditionRepository
+AuctionService ..> IPublicationSampleRepository
+AuctionService ..> IListingRepository
+AuctionService ..> IAuctionRepository
+ListingService ..> IListingRepository
+
+AuctionRepositoryJPAImpl ..|> IAuctionRepository
+EditionRepositoryJPAImpl ..|> IEditionRepository
+PublicationSampleRepositoryJpaImpl ..|> IPublicationSampleRepository
+ListingRepositoryJpaImpl ..|> IListingRepository
+
+AuctionRepositoryJPAImpl ..> DataBase
+EditionRepositoryJPAImpl ..> DataBase
+PublicationSampleRepositoryJpaImpl ..> DataBase
+ListingRepositoryJpaImpl ..> DataBase
+
+@enduml

@@ -1,0 +1,111 @@
+@startuml
+autonumber
+hide footbox
+title Process View - Level 3: Get the list of items on auction of a given publisher
+
+participant "Router" as Router
+participant ":AuctionRESTController" as Ctrl
+participant ":AuctionMapper" as Mapper
+participant ":AuctionService" as Service
+participant ":IEditionRepository" as EditionRepo
+participant ":IPublicationSampleRepository" as PubSampleRepo
+participant ":IListingRepository" as ListingRepo
+participant ":IAuctionRepository" as AuctionRepo
+participant ":ListingService" as ListingService
+participant ":AuctionLinkProvider" as LinkProvider
+participant "auctions: List<Auction>" as auctions
+participant "listingMap: Map<ListingId, Listing>" as listingMap
+participant "responseDTOs: List<AuctionDTO>" as responseDTOs
+
+' == OPTIONS preflight - no authorization: open to everyone ==
+[o-> Router : OPTIONS /auctions
+activate Router
+Router -> Ctrl : OPTIONS /auctions
+activate Ctrl
+Ctrl --> Router : 200 OK\n Allow: POST, GET, OPTIONS
+deactivate Ctrl
+[o<-- Router : 200 OK\n Allow: POST, GET, OPTIONS
+deactivate Router
+
+[o-> Router : GET /auctions?publisherId={publisherId}
+activate Router
+Router -> Ctrl : GET /auctions?publisherId={publisherId}
+activate Ctrl
+
+Ctrl -> Mapper : toPublisherId(publisherId)
+activate Mapper
+Mapper --> Ctrl : publisherId: PublisherID
+deactivate Mapper
+
+Ctrl -> Service : findAuctions(null, null, publisherId, null, null, false)
+activate Service
+
+' == publisher -> editions -> publication samples -> listings -> auctions ==
+Service -> EditionRepo : findIdsByPublisherId(publisherId)
+activate EditionRepo
+EditionRepo ->o] : SELECT edition ids by publisher
+EditionRepo <--o] : data
+EditionRepo --> Service : editionIds: List<EditionId>
+deactivate EditionRepo
+
+Service -> PubSampleRepo : findIdsByEditionIdIn(editionIds)
+activate PubSampleRepo
+PubSampleRepo ->o] : SELECT publication sample ids by edition ids
+PubSampleRepo <--o] : data
+PubSampleRepo --> Service : pubSampleIds: List<PublicationSampleId>
+deactivate PubSampleRepo
+
+Service -> ListingRepo : findAllByAuctionAndPublicationSampleIdIn(pubSampleIds)
+activate ListingRepo
+ListingRepo ->o] : SELECT auction listings by publication sample ids
+ListingRepo <--o] : data
+ListingRepo --> Service : listings: List<Listing>
+deactivate ListingRepo
+
+Service -> Service : listingIds = listings.stream().map(Listing::id).toList()
+
+Service -> AuctionRepo : findByListingIdIn(listingIds)
+activate AuctionRepo
+AuctionRepo ->o] : SELECT auctions by listing ids
+AuctionRepo <--o] : data
+AuctionRepo -->> auctions ** : <<create>>
+AuctionRepo --> Service : auctions
+deactivate AuctionRepo
+
+Service --> Ctrl : auctions
+deactivate Service
+
+' == build the listing map (auction -> its listing) ==
+Ctrl -->> listingMap ** : <<create>>
+loop for each auction in auctions
+    Ctrl -> ListingService : findById(auction.getListingId())
+    activate ListingService
+    ListingService --> Ctrl : listing
+    deactivate ListingService
+    Ctrl -> listingMap : put(auction.getListingId(), listing)
+end
+
+Ctrl -> Mapper : toDTOs(auctions, listingMap)
+activate Mapper
+Mapper -->> responseDTOs ** : <<create>>
+Mapper --> Ctrl : responseDTOs
+deactivate Mapper
+
+' == attach HATEOAS links per DTO (self + public) ==
+loop for each dto in responseDTOs
+    Ctrl -> Ctrl : dto.add(linkTo(methodOn(AuctionRESTController).getAuctionById(dto.getAuctionId(), null)).withSelfRel())
+
+    Ctrl -> LinkProvider : getPublicLinks()
+    activate LinkProvider
+    LinkProvider --> Ctrl : publicLinks
+    deactivate LinkProvider
+
+    Ctrl -> Ctrl : dto.add(publicLinks)
+end
+
+Ctrl --> Router : 200 OK\n body: responseDTOs
+deactivate Ctrl
+[o<-- Router : 200 OK\n body: responseDTOs
+deactivate Router
+
+@enduml

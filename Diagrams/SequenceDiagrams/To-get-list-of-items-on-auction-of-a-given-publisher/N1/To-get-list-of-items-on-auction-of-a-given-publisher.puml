@@ -1,0 +1,15 @@
+@startuml
+'https://plantuml.com/sequence-diagram
+autonumber
+hide footbox
+title To get the list of items on auction of a given publisher
+
+actor "User" as User
+participant ":System" as System
+
+User -> System : I want to see the items on auction of a given publisher
+activate System
+System --> User : Here's the list of auctions for that publisher!
+deactivate System
+
+@enduml

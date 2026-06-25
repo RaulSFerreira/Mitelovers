@@ -1,0 +1,35 @@
+@startuml
+autonumber
+hide footbox
+title Process View - Level 2: Get the list of items on auction of a given publisher
+
+actor "User" as User
+participant "Frontend" as FE
+participant "Backend" as BE
+participant "Database" as DB
+
+User -> FE : selects a publisher to see its auctions
+activate FE
+
+FE -> BE : OPTIONS /auctions
+activate BE
+BE --> FE : 200 OK\nAllow: POST, GET, OPTIONS
+deactivate BE
+
+FE -> BE : GET /auctions?publisherId={publisherId}
+activate BE
+
+BE -> DB : resolve publisher -> editions -> publication samples\n-> auction listings -> auctions
+activate DB
+DB --> BE : auctions (+ their listings)
+deactivate DB
+
+BE -> BE : map to AuctionDTOs\n+ HATEOAS links (self + public)
+
+BE --> FE : 200 OK\nbody: responseDTOs (List<AuctionDTO>)
+deactivate BE
+
+FE --> User : renders the publisher's auctions
+deactivate FE
+
+@enduml
