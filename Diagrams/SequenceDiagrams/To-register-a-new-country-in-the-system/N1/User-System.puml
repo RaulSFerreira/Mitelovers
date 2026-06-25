@@ -1,0 +1,20 @@
+@startuml
+autonumber
+hide footbox
+title To register a new country in the system
+
+actor Administrator
+participant ":System" as System
+
+Administrator -> System : I want to register\na new country in the system
+activate System
+System --> Administrator : What is the name of the\ncountry you wish to register?
+deactivate System
+
+Administrator -> System : The country name is <countryName>
+activate System
+
+System --> Administrator : <countryName> registered\nsuccessfully!
+deactivate System
+
+@enduml

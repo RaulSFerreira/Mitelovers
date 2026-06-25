@@ -1,0 +1,51 @@
+@startuml
+autonumber
+hide footbox
+title Country Persistence Mem
+
+participant ":ICountry\nRepository" as CRepo
+participant ":CountryRepository\nMem" as CRepoMem
+participant "registeredCountries:\nList<Country>" as countries
+
+ref over CRepo
+    [[MainDiagram.puml Back to main diagram]]
+end ref
+
+
+' =======================================================
+' findByID
+' =======================================================
+
+CRepo -> CRepoMem : findByID(countryId)
+activate CRepo
+activate CRepoMem
+
+CRepoMem -> countries : stream()\n.filter(c -> c.id().equals(countryId))\n.findFirst()
+activate countries
+countries --> CRepoMem : Optional<Country>
+deactivate countries
+
+CRepoMem --> CRepo : Optional<Country>
+deactivate CRepoMem
+deactivate CRepo
+
+
+' =======================================================
+' save
+' =======================================================
+
+CRepo -> CRepoMem : save(country)
+activate CRepo
+activate CRepoMem
+
+CRepoMem -> countries : add(country)
+activate countries
+countries --> CRepoMem : boolean
+deactivate countries
+
+CRepoMem --> CRepo : country
+
+deactivate CRepoMem
+deactivate CRepo
+
+@enduml

@@ -1,0 +1,77 @@
+@startuml
+autonumber
+hide footbox
+title User Persistence JPA
+
+participant ":IUser\nRepository" as URepo
+participant ":UserRepository\nJPAImpl" as URepoImpl
+participant ":IUser\nRepositoryJPA" as URepoJpa
+participant ":User\nAssembler" as UAss
+participant "userDM:\nUserDM" as userDM
+participant ":User\nFactory" as UFactory
+participant "user:\nUser" as user
+
+database "Database" as db
+
+ref over URepo
+    [[MainDiagram.puml Back to main diagram]]
+end ref
+
+
+' =======================================================
+' findByID
+' =======================================================
+
+URepo -> URepoImpl : findByID(userId)
+activate URepo
+activate URepoImpl
+
+URepoImpl -> URepoJpa : findById(userId)
+activate URepoJpa
+URepoJpa -> db : SELECT * FROM users WHERE user_id = ?
+activate db
+db --> URepoJpa : data
+deactivate db
+URepoJpa -->> userDM ** : <<create>>
+URepoJpa --> URepoImpl : userDM
+deactivate URepoJpa
+
+alt userDM is present
+    URepoImpl -> UAss : toDomain(userDM)
+    activate UAss
+
+    UAss -> userDM : getId()
+    activate userDM
+    userDM --> UAss : userId
+    deactivate userDM
+
+    UAss -> userDM : getUserName()
+    activate userDM
+    userDM --> UAss : userName
+    deactivate userDM
+
+    UAss -> userDM : getProfile()
+    activate userDM
+    userDM --> UAss : profile
+    deactivate userDM
+
+    UAss -> userDM : getUserRoles()
+    activate userDM
+    userDM --> UAss : userRoles
+    deactivate userDM
+
+    UAss -> UFactory : create(userId, userName,\nprofile, userRoles)
+    activate UFactory
+    UFactory -->> user ** : <<create>>
+    UFactory --> UAss : user
+    deactivate UFactory
+
+    UAss --> URepoImpl : user
+    deactivate UAss
+end
+
+URepoImpl --> URepo : Optional<User>
+deactivate URepoImpl
+deactivate URepo
+
+@enduml

@@ -1,0 +1,53 @@
+@startuml
+autonumber
+hide footbox
+title To register a new country in the system
+
+actor Administrator
+participant "Frontend" as FE
+participant "Backend" as BE
+database "Database" as db
+
+Administrator -> FE : I want to register\na new country in the system
+activate FE
+
+FE --> Administrator : What is the name of the\ncountry you wish to register?
+deactivate FE
+
+Administrator -> FE : The country name is <countryName>
+activate FE
+
+FE -> BE : OPTIONS /countries?userId={userId}
+activate BE
+BE -> db : SELECT * FROM users WHERE id = ?
+activate db
+db --> BE : data
+deactivate db
+BE --> FE : 200 OK\nAllow: OPTIONS, GET, POST
+deactivate BE
+
+FE -> BE : POST /countries?userId={userId}\nbody: {countryName}
+activate BE
+
+BE -> db : SELECT * FROM users WHERE id = ?
+activate db
+db --> BE : data
+deactivate db
+
+BE -> db : SELECT * FROM countries WHERE country_id = ?
+activate db
+db --> BE : empty
+deactivate db
+
+BE -> db : INSERT INTO countries\n(country_id, country_name)\nVALUES (?, ?)
+activate db
+db --> BE : ok
+deactivate db
+
+BE --> FE : 201 Created\nbody: {countryId, countryName, _links}
+deactivate BE
+
+FE --> Administrator : <countryName> registered\nsuccessfully!
+deactivate FE
+
+@enduml

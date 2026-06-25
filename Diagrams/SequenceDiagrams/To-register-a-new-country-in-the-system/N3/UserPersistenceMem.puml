@@ -1,0 +1,32 @@
+@startuml
+autonumber
+hide footbox
+title User Persistence Mem
+
+participant ":IUser\nRepository" as URepo
+participant ":UserRepository\nMem" as URepoMem
+participant "users:\nList<User>" as users
+
+ref over URepo
+    [[MainDiagram.puml Back to main diagram]]
+end ref
+
+
+' =======================================================
+' findByID
+' =======================================================
+
+URepo -> URepoMem : findByID(userId)
+activate URepo
+activate URepoMem
+
+URepoMem -> users : stream()\n.filter(u -> u.id().equals(userId))\n.findFirst()
+activate users
+users --> URepoMem : Optional<User>
+deactivate users
+
+URepoMem --> URepo : Optional<User>
+deactivate URepoMem
+deactivate URepo
+
+@enduml

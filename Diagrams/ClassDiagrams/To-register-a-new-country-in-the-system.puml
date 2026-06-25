@@ -1,75 +1,153 @@
 @startuml
+title To register a new country in the system
 
-title Class Diagram - Register a new country in the System
-hide circle
+skinparam linetype ortho
 
+package "infrastructure/ persistence" {
+    package "country" {
+        interface ICountryRepositoryJPA {
+            + findById(CountryId id): Optional<CountryDM>
+            + save(CountryDM countryDM): CountryDM
+            + findAll(): List<CountryDM>
+        }
+        class CountryDM {
+            - countryID: CountryId
+            - countryName: String
+        }
+    }
+    package "user" {
+        interface IUserRepositoryJPA {
+            + findById(UserId id): Optional<UserDM>
+            + findByUserName(String userName): Optional<UserDM>
+        }
+        class UserDM {
+            - id: UserId
+            - userName: String
+            - profile: Profile
+            - userRoles: Set<UserRole>
+        }
+    }
+}
 
-class ICountryRepository {
-    +save (Country country): Country
+package "adapters" {
+    class CountryRESTController {
+        + registerCountry(RegisterCountryDTO dto, String userId): ResponseEntity<CountryResponseDTO>
+        + options(String userId): ResponseEntity<Void>
+    }
+    class CountryMapper <<static>> {
+        + toDTO(Country country): CountryResponseDTO
+        + toUserId(String id): UserId
+        + toCountryId(String id): CountryId
+    }
+    record RegisterCountryDTO {
+        - countryName: String
+    }
+    class CountryResponseDTO {
+        - countryId: String
+        - countryName: String
     }
 
-class CountryFactory {
-    +create(countryName): Country
+    package "country" {
+        class CountryRepositoryJPAImpl {
+            + save(Country country): Country
+            + findByID(CountryId id): Optional<Country>
+            + findAll(): List<Country>
+        }
+        class CountryAssembler {
+            + toDM(Country country): CountryDM
+            + toDomain(CountryDM countryDM): Country
+        }
+        class CountryRepositoryMem {
+            - registeredCountries: List<Country>
+            + save(Country country): Country
+            + findByID(CountryId id): Optional<Country>
+        }
+    }
+    package "user" {
+        class UserRepositoryJPAImpl {
+            + findByID(UserId userId): Optional<User>
+        }
+        class UserAssembler {
+            + toDM(User user): UserDM
+            + toDomain(UserDM userDM): User
+        }
+    }
 }
 
-class ToRegisterNewCountryController{
-  + register(String countryName): String
+package "application" {
+    class CountryService {
+        + createAndSave(String countryName, UserId userId): Country
+        + canRegisterCountry(UserId userId): boolean
+    }
+    class CountryAuthorizationPolicy {
+        + canRegisterCountry(User user): boolean
+    }
+    class CountryLinkProvider {
+        + getLinks(UserId userId): List<Link>
+    }
 }
 
-class CountryService {
-+createAndSave(String countryName): Country
+package "domain" {
+    package "country" {
+        interface ICountryRepository {
+            + save(Country country): Country
+            + findByID(CountryId id): Optional<Country>
+            + findAll(): List<Country>
+            + findIdByName(String countryName): Optional<CountryId>
+        }
+        class CountryFactory {
+            + create(String countryName): Country
+            + create(CountryId countryId, String countryName): Country
+        }
+        class Country {
+            - _countryId: CountryId
+            - _countryName: String
+            + id(): CountryId
+            + getCountryName(): String
+        }
+    }
+    package "user" {
+        interface IUserRepository {
+            + findByID(UserId userId): Optional<User>
+        }
+        class User {
+            - _id: UserId
+            - _userName: String
+            - _profile: Profile
+            - _userRoles: Set<UserRole>
+            + getUserRoles(): Set<UserRole>
+        }
+    }
 }
 
-class CountryAssembler{
-+toDM(Country country): CountryDM
-+toDomain(CountryDM countryDM): Country
-}
+' --- Adapters ---
+CountryRESTController "1" --> "1" CountryMapper : "uses"
+CountryRESTController "1" --> "1" CountryService : "uses"
+CountryRESTController "1" --> "1" CountryLinkProvider : "uses"
+CountryRESTController "1" ..> "1" RegisterCountryDTO : "receives"
+CountryRESTController "1" ..> "1" CountryResponseDTO : "returns"
 
-class ICountryRepositoryJPA{
-+save(CountryDM): String
-}
+' --- Application ---
+CountryService "1" --> "1" ICountryRepository : "uses"
+CountryService "1" --> "1" IUserRepository : "uses"
+CountryService "1" --> "1" CountryAuthorizationPolicy : "uses"
+CountryService "1" --> "1" CountryFactory : "uses"
+CountryLinkProvider "1" --> "1" CountryAuthorizationPolicy : "uses"
+CountryLinkProvider "1" --> "1" IUserRepository : "uses"
 
-class CountryDM{
--countryName: String
--_countryID : CountryID
-}
+' --- Country persistence ---
+CountryRepositoryJPAImpl "1" ..|> "1" ICountryRepository : "implements"
+CountryRepositoryJPAImpl "1" ..> "1" ICountryRepositoryJPA : "uses"
+CountryRepositoryJPAImpl "1" ..> "1" CountryAssembler : "uses"
+CountryAssembler "1" --> "1" CountryFactory : "uses"
+CountryAssembler "1" ..> "1" CountryDM : "receives"
+CountryFactory "1" ..> "1" Country : "creates"
+CountryRepositoryMem "1" ..|> "1" ICountryRepository : "implements"
 
-
-class Country {
--countryName: String
--_countryID : CountryID
-}
-
-class CountryRepositoryJPAImpl {
-+save(Country country): Country
-}
-
-rectangle Database{
-}
-
-class AutomatedGeneratedCountryJPAImpl{
-}
-
-class UI{
-}
-
-CountryService ..> CountryFactory : asks for creation
-CountryFactory ..> Country : creates
-CountryAssembler ..> CountryDM : crafts
-CountryAssembler ..> CountryFactory : makes use to recreate
-
-
-ToRegisterNewCountryController ..> CountryService : asks for service
-CountryService ..> ICountryRepository : asks to save
-CountryRepositoryJPAImpl .--|> ICountryRepository : implements
-CountryRepositoryJPAImpl ..> CountryDM : receives
-CountryRepositoryJPAImpl ..> ICountryRepositoryJPA : uses
-AutomatedGeneratedCountryJPAImpl .--|> ICountryRepositoryJPA : implements
-AutomatedGeneratedCountryJPAImpl ..> Database : queries
-
-CountryRepositoryJPAImpl ..> CountryAssembler : uses
-
-UI ..> ToRegisterNewCountryController : requests functionality
-
+' --- User persistence ---
+UserRepositoryJPAImpl "1" ..|> "1" IUserRepository : "implements"
+UserRepositoryJPAImpl "1" ..> "1" IUserRepositoryJPA : "uses"
+UserRepositoryJPAImpl "1" ..> "1" UserAssembler : "uses"
+UserAssembler "1" ..> "1" UserDM : "receives"
 
 @enduml

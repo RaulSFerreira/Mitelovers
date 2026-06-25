@@ -1,0 +1,126 @@
+@startuml
+hide footbox
+autonumber
+title To register a new country in the system (Main diagram)
+
+
+participant ":Router" as Router
+participant ":Country\nRESTController" as CountryCtrl
+participant ":Country\nMapper" as CountryMapper
+participant ":Country\nService" as CountryService
+participant ":IUser\nRepository" as UserRepo
+participant ":Country\nAuthorizationPolicy" as Policy
+participant ":Country\nFactory" as CountryFactory
+participant ":ICountry\nRepository" as CountryRepo
+participant "newCountry:\nCountry" as Country
+
+
+[o-> Router : OPTIONS /countries?userId={userId}
+activate Router
+Router -> CountryCtrl : options(userId)
+activate CountryCtrl
+
+CountryCtrl -> CountryMapper : toUserId(userId)
+activate CountryMapper
+CountryMapper --> CountryCtrl : userId
+deactivate CountryMapper
+
+CountryCtrl -> CountryService : canRegisterCountry(userId)
+activate CountryService
+CountryService -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = {userId}
+ref over UserRepo
+    [[UserPersistenceJPA.puml User Persistence JPA]]
+    [[UserPersistenceMem.puml User Persistence Mem]]
+end ref
+UserRepo <--o] : data
+UserRepo --> CountryService : user
+deactivate UserRepo
+CountryService -> Policy : canRegisterCountry(user)
+activate Policy
+Policy --> CountryService : true
+deactivate Policy
+CountryService --> CountryCtrl : true
+deactivate CountryService
+
+CountryCtrl --> Router : 200 OK\nAllow: OPTIONS, GET, POST
+deactivate CountryCtrl
+[o<-- Router : 200 OK\nAllow: OPTIONS, GET, POST
+deactivate Router
+
+
+[o-> Router : POST /countries?userId={userId}\nbody: {countryName}
+activate Router
+
+Router -> CountryCtrl : registerCountry(dto, userId)
+activate CountryCtrl
+
+CountryCtrl -> CountryMapper : toUserId(userId)
+activate CountryMapper
+CountryMapper --> CountryCtrl : userId
+deactivate CountryMapper
+
+CountryCtrl -> CountryService : createAndSave(countryName, userId)
+activate CountryService
+
+CountryService -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = {userId}
+ref over UserRepo
+    [[UserPersistenceJPA.puml User Persistence JPA]]
+    [[UserPersistenceMem.puml User Persistence Mem]]
+end ref
+UserRepo <--o] : data
+UserRepo --> CountryService : user
+deactivate UserRepo
+
+CountryService -> Policy : canRegisterCountry(user)
+activate Policy
+Policy --> CountryService : true
+deactivate Policy
+
+CountryService -> CountryFactory : create(countryName)
+activate CountryFactory
+CountryFactory -->> Country ** : «create»
+CountryFactory --> CountryService : newCountry
+deactivate CountryFactory
+
+CountryService -> CountryRepo : findByID(newCountry.id())
+activate CountryRepo
+CountryRepo ->o] : SELECT * FROM countries WHERE country_id = {countryId}
+ref over CountryRepo
+    [[CountryPersistenceJPA.puml Country Persistence JPA]]
+    [[CountryPersistenceMem.puml Country Persistence Mem]]
+end ref
+CountryRepo <--o] : empty
+CountryRepo --> CountryService : empty
+deactivate CountryRepo
+
+CountryService -> CountryRepo : save(newCountry)
+activate CountryRepo
+CountryRepo ->o] : INSERT INTO countries ...
+ref over CountryRepo
+    [[CountryPersistenceJPA.puml Country Persistence JPA]]
+    [[CountryPersistenceMem.puml Country Persistence Mem]]
+end ref
+CountryRepo <--o] : ok
+CountryRepo --> CountryService : newCountry
+deactivate CountryRepo
+
+CountryService --> CountryCtrl : newCountry
+deactivate CountryService
+
+CountryCtrl -> CountryMapper : toDTO(newCountry)
+activate CountryMapper
+CountryMapper --> CountryCtrl : CountryResponseDTO
+deactivate CountryMapper
+
+CountryCtrl -> CountryCtrl : add HATEOAS links
+
+CountryCtrl --> Router : 201 Created\nbody: {countryId, countryName, _links}
+deactivate CountryCtrl
+[o<-- Router : 201 Created
+deactivate Router
+
+@enduml

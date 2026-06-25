@@ -1,0 +1,106 @@
+@startuml
+autonumber
+hide footbox
+title Country Persistence JPA
+
+participant ":ICountry\nRepository" as CRepo
+participant ":CountryRepository\nJPAImpl" as CRepoImpl
+participant ":ICountry\nRepositoryJPA" as CRepoJpa
+participant ":Country\nAssembler" as CAss
+participant "countryDM:\nCountryDM" as countryDM
+participant ":Country\nFactory" as CFactory
+participant "country:\nCountry" as country
+
+database "Database" as db
+
+ref over CRepo
+    [[MainDiagram.puml Back to main diagram ]]
+end ref
+
+
+' =======================================================
+' findByID
+' =======================================================
+
+CRepo -> CRepoImpl : findByID(countryId)
+activate CRepo
+activate CRepoImpl
+
+CRepoImpl -> CRepoJpa : findById(countryId)
+activate CRepoJpa
+CRepoJpa -> db : SELECT * FROM countries WHERE country_id = ?
+activate db
+db --> CRepoJpa : data
+deactivate db
+CRepoJpa -->> countryDM ** : <<create>>
+CRepoJpa --> CRepoImpl : countryDM
+deactivate CRepoJpa
+
+alt countryDM is present
+    CRepoImpl -> CAss : toDomain(countryDM)
+    activate CAss
+
+    CAss -> countryDM : getCountryID()
+    activate countryDM
+    countryDM --> CAss : countryId
+    deactivate countryDM
+
+    CAss -> countryDM : getCountryName()
+    activate countryDM
+    countryDM --> CAss : countryName
+    deactivate countryDM
+
+    CAss -> CFactory : create(countryId, countryName)
+    activate CFactory
+    CFactory -->> country ** : <<create>>
+    CFactory --> CAss : country
+    deactivate CFactory
+
+    CAss --> CRepoImpl : country
+    deactivate CAss
+end
+
+CRepoImpl --> CRepo : Optional<Country>
+deactivate CRepoImpl
+deactivate CRepo
+
+
+' =======================================================
+' save
+' =======================================================
+
+CRepo -> CRepoImpl : save(country)
+activate CRepo
+activate CRepoImpl
+
+CRepoImpl -> CAss : toDM(country)
+activate CAss
+
+CAss -> country : id()
+activate country
+country --> CAss : countryId
+deactivate country
+
+CAss -> country : getCountryName()
+activate country
+country --> CAss : countryName
+deactivate country
+
+CAss -->> countryDM ** : <<create>>
+CAss --> CRepoImpl : countryDM
+deactivate CAss
+
+CRepoImpl -> CRepoJpa : save(countryDM)
+activate CRepoJpa
+CRepoJpa -> db : INSERT INTO countries\n(country_id, country_name)\nVALUES (?, ?)
+activate db
+db --> CRepoJpa : ok
+deactivate db
+CRepoJpa --> CRepoImpl : countryDM
+deactivate CRepoJpa
+
+CRepoImpl --> CRepo : country
+deactivate CRepoImpl
+deactivate CRepo
+
+@enduml
