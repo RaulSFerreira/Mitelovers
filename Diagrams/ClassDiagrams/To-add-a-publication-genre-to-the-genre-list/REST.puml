@@ -50,6 +50,10 @@ class GenreMapper <<static>> {
     + {static} toDTOs(genres: List<Genre>): List<GenreResponseDTO>
 }
 
+class UserMapper <<static>> {
+    + {static} toUserId(userId: String): UserId
+}
+
 record GenreRequestDTO {
     + genreName: String
 }
@@ -137,6 +141,7 @@ class UserId {
 ' ─────────────────────────────────────────
 GenreRESTController "1" ..> "1" GenreService : uses
 GenreRESTController "1" ..> "1" GenreMapper : uses
+GenreRESTController "1" ..> "1" UserMapper : uses
 GenreRESTController "1" ..> "1" GenreLinkProvider : uses
 GenreRESTController ..> GenreRequestDTO : receives
 GenreRESTController ..> GenreResponseDTO : returns
@@ -148,6 +153,8 @@ GenreService "1" ..> "1" IGenreRepository : uses
 
 GenreMapper ..> Genre : maps
 GenreMapper ..> GenreResponseDTO : creates
+
+UserMapper ..> UserId : creates
 
 GenreLinkProvider "1" ..> "1" IUserRepository : uses
 GenreLinkProvider "1" ..> "1" GenreAuthorizationPolicy : uses
