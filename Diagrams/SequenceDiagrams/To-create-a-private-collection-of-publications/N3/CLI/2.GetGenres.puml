@@ -1,0 +1,28 @@
+@startuml
+hide footbox
+autonumber
+title Get Genres
+
+participant ":ToCreateCollectionOfPublicationsController" as Ctrl
+participant "US017GenreMapper" as GenreMapper
+participant ":IGenreRepository" as GenreRepo
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1.MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> GenreRepo : findAll()
+activate GenreRepo
+GenreRepo ->o] : SELECT * FROM genres
+GenreRepo <--o] : List<GenreDM>
+GenreRepo --> Ctrl : genres: List<Genre>
+deactivate GenreRepo
+
+Ctrl -> GenreMapper : toDTOList(genres)
+activate GenreMapper
+GenreMapper --> Ctrl : List<US017GenreDTO>
+deactivate GenreMapper
+
+@enduml

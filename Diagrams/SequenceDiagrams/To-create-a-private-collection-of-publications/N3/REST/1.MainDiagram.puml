@@ -1,0 +1,59 @@
+@startuml
+hide footbox
+autonumber
+title To create a private collection of publications (Process Level 3 - REST)
+
+participant ":Router" as Router
+participant ":CollectionOfPublicationsRESTController" as Ctrl
+participant ":CollectionOfPublicationsMapper" as Mapper
+participant ":CollectionOfPublicationsService" as Service
+
+[o-> Router : OPTIONS /collection-of-publications
+activate Router
+Router -> Ctrl : optionsCollections()
+activate Ctrl
+Ctrl --> Router : 200 OK\nAllow: POST, OPTIONS
+deactivate Ctrl
+[o<-- Router : 200 OK\nAllow: POST, OPTIONS
+deactivate Router
+
+[o-> Router : POST /collection-of-publications/?ownerId={userId}\nbody: { collectionName, genreId }
+activate Router
+
+Router -> Ctrl : createCollectionOfPublications(dto, ownerId)
+activate Ctrl
+
+Ctrl -> Mapper : toGenreId(dto.genreId())
+activate Mapper
+Mapper --> Ctrl : genreId: GenreId
+deactivate Mapper
+
+Ctrl -> Mapper : toUserId(ownerId)
+activate Mapper
+Mapper --> Ctrl : userId: UserId
+deactivate Mapper
+
+Ctrl -> Service : createAndSave(dto.collectionName(), genreId, userId)
+activate Service
+
+ref over Service
+[[2.CanCreateCollection.puml Can Create Collection]]
+end ref
+
+ref over Service
+[[3.CreateCollection.puml Create and Save Collection]]
+end ref
+
+Service --> Ctrl : savedCollection: CollectionOfPublications
+deactivate Service
+
+ref over Ctrl
+[[4.BuildResponse.puml Build Response]]
+end ref
+
+Ctrl --> Router : 201 Created\nbody: ResponseCollectionOfPublicationsDTO
+deactivate Ctrl
+[o<-- Router : 201 Created\nbody: ResponseCollectionOfPublicationsDTO
+deactivate Router
+
+@enduml

@@ -1,0 +1,59 @@
+@startuml
+hide footbox
+autonumber
+title Create and Save Collection
+
+participant ":CollectionOfPublicationsService" as Service
+participant ":ICollectionOfPublicationsRepository" as Repo
+participant ":ICollectionOfPublicationsRepositoryJpa" as JpaRepo
+participant ":CollectionOfPublicationsAssembler" as Assembler
+participant ":CollectionOfPublicationsFactory" as Factory
+
+note over Service #E3F2FD
+<b>Navigation</b>
+---
+[[1.MainDiagram.puml Return to Main Diagram]]
+end note
+
+Service -> Factory : create(collectionName, genreId, userId)
+activate Factory
+create "cp:CollectionOfPublications" as CP
+Factory -->> CP : <<create>>
+note right : _isPrivate = true\n(enforced by constructor)
+Factory --> Service : cp
+deactivate Factory
+
+Service -> Repo : save(cp)
+activate Repo
+
+Repo -> Assembler : toDM(cp)
+activate Assembler
+create "cpDM:CollectionOfPublicationsDM" as CPDM
+Assembler -->> CPDM : <<create>>
+Assembler --> Repo : cpDM
+deactivate Assembler
+
+Repo -> JpaRepo : save(cpDM)
+activate JpaRepo
+JpaRepo ->o] : INSERT INTO collectionsOfPublications ...
+JpaRepo <--o] : savedData
+create "savedDM:CollectionOfPublicationsDM" as SavedDM
+JpaRepo -->> SavedDM : <<create>>
+JpaRepo --> Repo : savedDM
+deactivate JpaRepo
+
+Repo -> Assembler : toDomain(savedDM)
+activate Assembler
+Assembler -> Factory : create(id, collectionName, genreId, userId, isPrivate, publicUntil)
+activate Factory
+create "savedCP:CollectionOfPublications" as SavedCP
+Factory -->> SavedCP : <<create>>
+Factory --> Assembler : savedCP
+deactivate Factory
+Assembler --> Repo : savedCP
+deactivate Assembler
+
+Repo --> Service : savedCP
+deactivate Repo
+
+@enduml

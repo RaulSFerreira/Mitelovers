@@ -1,0 +1,41 @@
+@startuml
+hide footbox
+autonumber
+title To create a private collection of publications (Process Level 3 - CLI)
+
+participant ":ToCreateCollectionOfPublicationsController" as Ctrl
+participant ":CollectionOfPublicationsService" as Service
+participant ":IGenreRepository" as GenreRepo
+participant ":ICollectionOfPublicationsRepository" as Repo
+
+' === Get available genres ===
+
+[o-> Ctrl : getAllGenres()
+activate Ctrl
+
+ref over Ctrl, GenreRepo
+[[2.GetGenres.puml Get Genres]]
+end ref
+
+[o<-- Ctrl : List<US017GenreDTO>
+deactivate Ctrl
+
+' === Create private collection ===
+
+[o-> Ctrl : createCollection(name, genreId, userId)
+activate Ctrl
+
+Ctrl -> Service : createAndSave(name, genreId, userId)
+activate Service
+
+ref over Service, Repo
+[[3.CreateCollection.puml Create Collection]]
+end ref
+
+Service --> Ctrl : savedCollection: CollectionOfPublications
+deactivate Service
+
+[o<-- Ctrl : savedCollection
+deactivate Ctrl
+
+@enduml

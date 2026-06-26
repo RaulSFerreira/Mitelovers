@@ -1,0 +1,45 @@
+@startuml
+hide footbox
+autonumber
+title Can Create Collection
+
+participant ":CollectionOfPublicationsService" as Service
+participant ":IUserRepository" as UserRepo
+participant ":IUserRepositoryJPA" as UserJPA
+participant ":CollectionOfPublicationsAuthorizationPolicy" as Policy
+
+note over Service #E3F2FD
+<b>Navigation</b>
+---
+[[1.MainDiagram.puml Return to Main Diagram]]
+end note
+
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+
+UserRepo -> UserJPA : findById(userId.id())
+activate UserJPA
+
+UserJPA ->o] : SELECT * FROM users WHERE id = ?
+UserJPA <--o] : data
+
+UserJPA --> UserRepo : Optional<UserDM>
+deactivate UserJPA
+
+UserRepo --> Service : Optional<User>
+deactivate UserRepo
+
+alt user not found
+    Service --> Service : throw UsernameNotFoundException
+end
+
+Service -> Policy : canCreateCollectionOfPublications(user)
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+alt not authorized
+    Service --> Service : throw AccessDeniedException
+end
+
+@enduml
