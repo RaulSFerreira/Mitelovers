@@ -20,7 +20,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
@@ -137,7 +138,7 @@ public class CollectionOfPublicationsRESTController {
     @RequestMapping(value = "/", method = RequestMethod.OPTIONS)
     public ResponseEntity<Void> optionsRoot(@RequestParam(required = false) String userId) {
 
-        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+        Set<HttpMethod> allowedMethods = new LinkedHashSet<>(Set.of(HttpMethod.OPTIONS));
 
         try {
             if (userId != null) {
@@ -234,7 +235,7 @@ public class CollectionOfPublicationsRESTController {
             @PathVariable String collectionId,
             @RequestParam(required = false) String userId) {
 
-        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+        Set<HttpMethod> allowedMethods = new LinkedHashSet<>(Set.of(HttpMethod.OPTIONS));
 
         try {
             if (userId != null) {
@@ -328,7 +329,7 @@ public class CollectionOfPublicationsRESTController {
             @PathVariable String collectionId,
             @RequestParam(required = false) String userId) {
 
-        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+        Set<HttpMethod> allowedMethods = new LinkedHashSet<>(Set.of(HttpMethod.OPTIONS));
 
         try {
             if (userId != null) {
@@ -430,7 +431,7 @@ public class CollectionOfPublicationsRESTController {
             @PathVariable String collectionId,
             @RequestParam(required = false) String userId) {
 
-        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+        Set<HttpMethod> allowedMethods = new LinkedHashSet<>(Set.of(HttpMethod.OPTIONS));
 
         try {
             if (userId != null) {
@@ -516,19 +517,6 @@ public class CollectionOfPublicationsRESTController {
     }
 
     /**
-     * Returns the allowed HTTP methods for the {@code /public/genre/{genreId}} endpoint.
-     *
-     * @param genreId the identifier of the genre; must not be {@code null}
-     * @return {@code 200 OK} with the {@code Allow} header set to {@code GET, OPTIONS}
-     */
-    @RequestMapping(value = "/public/genre/{genreId}", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsPublicByGenre(@PathVariable String genreId) {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.GET, HttpMethod.OPTIONS)
-                .build();
-    }
-
-    /**
      * Retrieves all collections owned by the specified user.
      *
      * <p>The provided user identifier is converted into a {@link UserId}
@@ -595,14 +583,39 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /owner} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     * <p>{@code OPTIONS} is always included. {@code GET} is included only if the
+     * requesting user is authorized to access their own collections.</p>
+     *
+     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
+     *         {@code 404 Not Found} if the user does not exist;
+     *         {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/owner", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsOwner() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.GET,
-                        HttpMethod.OPTIONS)
-                .build();
+    public ResponseEntity<Void> optionsOwner(@RequestParam(required = false) String userId) {
+
+        Set<HttpMethod> allowedMethods = new LinkedHashSet<>(Set.of(HttpMethod.OPTIONS));
+
+        try {
+            if (userId != null) {
+                UserId userIdVO = CollectionOfPublicationsMapper.toUserId(userId);
+
+                if (collectionService.canGet(userIdVO, userIdVO)) {
+                    allowedMethods.add(HttpMethod.GET);
+                }
+            }
+
+            return ResponseEntity.ok()
+                    .allow(allowedMethods.toArray(new HttpMethod[0]))
+                    .build();
+
+        } catch (UsernameNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     /**
@@ -712,19 +725,6 @@ public class CollectionOfPublicationsRESTController {
     }
 
     /**
-     * Returns the allowed HTTP methods for the {@code /public/all} endpoint.
-     *
-     * @return HTTP 200 with the Allow header set to GET, OPTIONS
-     */
-    @RequestMapping(value = "/public/all", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsPublicAll() {
-        return ResponseEntity.ok()
-                .allow(HttpMethod.GET,
-                        HttpMethod.OPTIONS)
-                .build();
-    }
-
-    /**
      * Retrieves all collections in the system.
      *
      * <p>This endpoint is restricted to administrative users only. The
@@ -803,7 +803,7 @@ public class CollectionOfPublicationsRESTController {
     @RequestMapping(value = "/admin/all", method = RequestMethod.OPTIONS)
     public ResponseEntity<Void> optionsAdminAll(@RequestParam(required = false) String userId) {
 
-        List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
+        Set<HttpMethod> allowedMethods = new LinkedHashSet<>(Set.of(HttpMethod.OPTIONS));
 
         try {
             if (userId != null) {
