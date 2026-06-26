@@ -1,0 +1,73 @@
+@startuml
+hide footbox
+autonumber
+title Create Genre
+
+participant ":GenreService" as Service
+participant ":IGenreRepository" as Repo
+participant ":IGenreRepositoryJpa" as JpaRepo
+participant ":GenreAssembler" as Assembler
+participant ":GenreFactory" as Factory
+
+note over Service #E3F2FD
+<b>Navigation</b>
+---
+[[1.MainDiagram.puml Return to Main Diagram]]
+end note
+
+Service -> Repo : findByTitle(genreType)
+activate Repo
+Repo -> JpaRepo : findByGenreType(genreType)
+activate JpaRepo
+JpaRepo ->o] : SELECT * FROM genres WHERE genre_type = ?
+JpaRepo <--o] : result
+JpaRepo --> Repo : Optional<GenreDM>
+deactivate JpaRepo
+Repo --> Service : Optional<Genre>
+deactivate Repo
+
+alt genre already exists
+    Service --> Service : throw IllegalArgumentException
+end
+
+Service -> Factory : create(genreType)
+activate Factory
+create "genre:Genre" as Genre
+Factory -->> Genre : <<create>>
+Factory --> Service : genre
+deactivate Factory
+
+Service -> Repo : save(genre)
+activate Repo
+
+Repo -> Assembler : toDM(genre)
+activate Assembler
+create "genreDM:GenreDM" as GenreDM
+Assembler -->> GenreDM : <<create>>
+Assembler --> Repo : genreDM
+deactivate Assembler
+
+Repo -> JpaRepo : save(genreDM)
+activate JpaRepo
+JpaRepo ->o] : INSERT INTO genres ...
+JpaRepo <--o] : savedData
+create "savedDM:GenreDM" as SavedDM
+JpaRepo -->> SavedDM : <<create>>
+JpaRepo --> Repo : savedDM
+deactivate JpaRepo
+
+Repo -> Assembler : toDomain(savedDM)
+activate Assembler
+Assembler -> Factory : create(genreId, genreType)
+activate Factory
+create "savedGenre:Genre" as SavedGenre
+Factory -->> SavedGenre : <<create>>
+Factory --> Assembler : savedGenre
+deactivate Factory
+Assembler --> Repo : savedGenre
+deactivate Assembler
+
+Repo --> Service : savedGenre
+deactivate Repo
+
+@enduml

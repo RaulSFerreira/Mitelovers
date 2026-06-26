@@ -1,45 +1,54 @@
 @startuml
 hide footbox
 autonumber
-title To add a publication genre (Main - REST)
+title To add a publication genre (Process Level 3 – REST)
 
-actor Administrator
-participant ":UI" as UI
+participant ":Router" as Router
 participant ":GenreRESTController" as Ctrl
+participant ":UserMapper" as UserMapper
 participant ":GenreService" as Service
 
-Administrator -> UI : I want to add a new genre
-activate UI
-UI --> Administrator : What is the genre name?
-deactivate UI
-Administrator -> UI : genreName("Drama")
-activate UI
+[o-> Router : OPTIONS /genres?userId={userId}
+activate Router
+Router -> Ctrl : optionsRoot(userId)
+activate Ctrl
+Ctrl --> Router : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate Ctrl
+[o<-- Router : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate Router
 
-UI -> Ctrl : POST /genres?userId={userId}\n body: { genreName }
+[o-> Router : POST /genres?userId={userId}\nbody: { genreName }
+activate Router
+
+Router -> Ctrl : createGenre(dto, userId)
 activate Ctrl
 
-Ctrl -> Service : createAndSave(dto.genreName(), userId)
+Ctrl -> UserMapper : toUserId(userId)
+activate UserMapper
+UserMapper --> Ctrl : id: UserId
+deactivate UserMapper
+
+Ctrl -> Service : createAndSave(dto.genreName(), id)
 activate Service
 
 ref over Service
-[[2_BackendCanCreateGenre.puml Can Create Genre]]
+[[2.CanCreateGenre.puml Can Create Genre]]
 end ref
 
 ref over Service
-[[3_BackendCreateGenre.puml Create and Save Genre]]
+[[3.CreateGenre.puml Create and Save Genre]]
 end ref
 
-Service --> Ctrl : genre
+Service --> Ctrl : savedGenre: Genre
 deactivate Service
 
 ref over Ctrl
-[[4_BackendBuildResponse.puml Build Response]]
+[[4.BuildResponse.puml Build Response]]
 end ref
 
-Ctrl --> UI : 201 Created\n body: GenreResponseDTO
+Ctrl --> Router : 201 Created\nbody: GenreResponseDTO
 deactivate Ctrl
-
-UI --> Administrator : Genre successfully added!
-deactivate UI
+[o<-- Router : 201 Created\nbody: GenreResponseDTO
+deactivate Router
 
 @enduml

@@ -5,25 +5,22 @@ title Create and Save Genre
 
 participant ":GenreService" as Service
 participant ":IGenreRepository" as Repo
-participant ":IGenreRepositoryJPA" as JpaRepo
-database "DB" as DB
+participant ":IGenreRepositoryJpa" as JpaRepo
 participant ":GenreAssembler" as Assembler
 participant ":GenreFactory" as Factory
 
 note over Service #E3F2FD
 <b>Navigation</b>
 ---
-[[1_BackendMainDiagram.puml Return to Main Diagram]]
+[[1.MainDiagram.puml Return to Main Diagram]]
 end note
 
 Service -> Repo : findByTitle(genreType)
 activate Repo
 Repo -> JpaRepo : findByGenreType(genreType)
 activate JpaRepo
-JpaRepo -> DB : SELECT * FROM genres WHERE genre_type = ?
-activate DB
-DB --> JpaRepo : result
-deactivate DB
+JpaRepo ->o] : SELECT * FROM genres WHERE genre_type = ?
+JpaRepo <--o] : result
 JpaRepo --> Repo : Optional<GenreDM>
 deactivate JpaRepo
 Repo --> Service : Optional<Genre>
@@ -52,10 +49,8 @@ deactivate Assembler
 
 Repo -> JpaRepo : save(genreDM)
 activate JpaRepo
-JpaRepo -> DB : INSERT INTO genres ...
-activate DB
-DB --> JpaRepo : data
-deactivate DB
+JpaRepo ->o] : INSERT INTO genres ...
+JpaRepo <--o] : savedData
 create "savedDM:GenreDM" as SavedDM
 JpaRepo -->> SavedDM : <<create>>
 JpaRepo --> Repo : savedDM
@@ -63,8 +58,12 @@ deactivate JpaRepo
 
 Repo -> Assembler : toDomain(savedDM)
 activate Assembler
+Assembler -> Factory : create(genreId, genreType)
+activate Factory
 create "savedGenre:Genre" as SavedGenre
-Assembler -->> SavedGenre : <<create>>
+Factory -->> SavedGenre : <<create>>
+Factory --> Assembler : savedGenre
+deactivate Factory
 Assembler --> Repo : savedGenre
 deactivate Assembler
 
