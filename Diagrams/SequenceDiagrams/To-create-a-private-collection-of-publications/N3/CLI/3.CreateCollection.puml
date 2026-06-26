@@ -1,0 +1,60 @@
+@startuml
+hide footbox
+autonumber
+title Create Collection
+
+participant ":ToCreateCollectionOfPublicationsController" as Ctrl
+participant ":CollectionOfPublicationsService" as Service
+participant ":IUserRepository" as UserRepo
+participant ":CollectionOfPublicationsAuthorizationPolicy" as Policy
+participant ":CollectionOfPublicationsFactory" as Factory
+participant ":ICollectionOfPublicationsRepository" as Repo
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1.MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> Service : createAndSave(name, genreId, userId)
+activate Service
+
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = ?
+UserRepo <--o] : Optional<UserDM>
+UserRepo --> Service : Optional<User>
+deactivate UserRepo
+
+alt user not found
+    Service --> Ctrl : throw UsernameNotFoundException
+end
+
+Service -> Policy : canCreateCollectionOfPublications(user)
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+alt not authorized
+    Service --> Ctrl : throw AccessDeniedException
+end
+
+Service -> Factory : create(name, genreId, userId)
+activate Factory
+create "cp:CollectionOfPublications" as CP
+Factory -->> CP : <<create>>
+note right : _isPrivate = true\n(enforced by constructor)
+Factory --> Service : cp
+deactivate Factory
+
+Service -> Repo : save(cp)
+activate Repo
+Repo ->o] : INSERT INTO collectionsOfPublications ...
+Repo <--o] : savedDM
+Repo --> Service : savedCollection: CollectionOfPublications
+deactivate Repo
+
+Service --> Ctrl : savedCollection
+deactivate Service
+
+@enduml

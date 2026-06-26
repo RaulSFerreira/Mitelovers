@@ -1,0 +1,141 @@
+@startuml
+hide footbox
+autonumber
+title To create a private collection of publications (Process Level 3 - Full REST)
+
+participant ":Router" as Router
+participant ":CollectionOfPublicationsRESTController" as Ctrl
+participant ":CollectionOfPublicationsMapper" as Mapper
+participant ":CollectionOfPublicationsService" as Service
+participant ":IUserRepository" as UserRepo
+participant ":IUserRepositoryJPA" as UserJPA
+participant ":CollectionOfPublicationsAuthorizationPolicy" as Policy
+participant ":CollectionOfPublicationsFactory" as Factory
+participant ":ICollectionOfPublicationsRepository" as Repo
+participant ":ICollectionOfPublicationsRepositoryJpa" as JpaRepo
+participant ":CollectionOfPublicationsAssembler" as Assembler
+participant ":CollectionOfPublicationsLinkProvider" as LinkProvider
+
+[o-> Router : OPTIONS /collection-of-publications
+activate Router
+Router -> Ctrl : optionsCollections()
+activate Ctrl
+Ctrl --> Router : 200 OK\nAllow: POST, OPTIONS
+deactivate Ctrl
+[o<-- Router : 200 OK\nAllow: POST, OPTIONS
+deactivate Router
+
+[o-> Router : POST /collection-of-publications/?ownerId={userId}\nbody: { collectionName, genreId }
+activate Router
+
+Router -> Ctrl : createCollectionOfPublications(dto, ownerId)
+activate Ctrl
+
+Ctrl -> Mapper : toGenreId(dto.genreId())
+activate Mapper
+Mapper --> Ctrl : genreId: GenreId
+deactivate Mapper
+
+Ctrl -> Mapper : toUserId(ownerId)
+activate Mapper
+Mapper --> Ctrl : userId: UserId
+deactivate Mapper
+
+Ctrl -> Service : createAndSave(dto.collectionName(), genreId, userId)
+activate Service
+
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo -> UserJPA : findById(userId.id())
+activate UserJPA
+UserJPA ->o] : SELECT * FROM users WHERE id = ?
+UserJPA <--o] : data
+UserJPA --> UserRepo : Optional<UserDM>
+deactivate UserJPA
+UserRepo --> Service : Optional<User>
+deactivate UserRepo
+
+alt user not found
+    Service --> Ctrl : throw UsernameNotFoundException
+    Ctrl --> Router : 400 Bad Request
+    [o<-- Router : 400 Bad Request
+end
+
+Service -> Policy : canCreateCollectionOfPublications(user)
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+alt not authorized
+    Service --> Ctrl : throw AccessDeniedException
+    Ctrl --> Router : 403 Forbidden
+    [o<-- Router : 403 Forbidden
+end
+
+Service -> Factory : create(collectionName, collectionGenreId, userId)
+activate Factory
+create "cp:CollectionOfPublications" as CP
+Factory -->> CP : <<create>>
+note right : _isPrivate = true\n(enforced by constructor)
+Factory --> Service : cp
+deactivate Factory
+
+Service -> Repo : save(cp)
+activate Repo
+
+Repo -> Assembler : toDM(cp)
+activate Assembler
+create "cpDM:CollectionOfPublicationsDM" as CPDM
+Assembler -->> CPDM : <<create>>
+Assembler --> Repo : cpDM
+deactivate Assembler
+
+Repo -> JpaRepo : save(cpDM)
+activate JpaRepo
+JpaRepo ->o] : INSERT INTO collectionsOfPublications ...
+JpaRepo <--o] : savedData
+create "savedDM:CollectionOfPublicationsDM" as SavedDM
+JpaRepo -->> SavedDM : <<create>>
+JpaRepo --> Repo : savedDM
+deactivate JpaRepo
+
+Repo -> Assembler : toDomain(savedDM)
+activate Assembler
+Assembler -> Factory : create(id, collectionName, genreId, userId, isPrivate, publicUntil)
+activate Factory
+create "savedCP:CollectionOfPublications" as SavedCP
+Factory -->> SavedCP : <<create>>
+Factory --> Assembler : savedCP
+deactivate Factory
+Assembler --> Repo : savedCP
+deactivate Assembler
+
+Repo --> Service : savedCP
+deactivate Repo
+
+Service --> Ctrl : savedCP
+deactivate Service
+
+Ctrl -> Mapper : toDTO(savedCP)
+activate Mapper
+create "response:ResponseCollectionOfPublicationsDTO" as Response
+Mapper -->> Response : <<create>>
+Mapper --> Ctrl : response
+deactivate Mapper
+
+Ctrl -> LinkProvider : getOwnerLinks(userId)
+activate LinkProvider
+LinkProvider ->o] : SELECT * FROM users WHERE id = ?
+LinkProvider <--o] : userData
+LinkProvider --> Ctrl : links
+deactivate LinkProvider
+
+Ctrl -> Ctrl : links.add(selfRel)
+Ctrl -> Ctrl : links.forEach(response::add)
+
+Ctrl --> Router : 201 Created\nbody: ResponseCollectionOfPublicationsDTO
+deactivate Ctrl
+[o<-- Router : 201 Created\nbody: ResponseCollectionOfPublicationsDTO
+deactivate Router
+
+@enduml

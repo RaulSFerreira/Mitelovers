@@ -1,0 +1,188 @@
+@startuml
+title To create a private collection of publications (REST)
+
+skinparam linetype ortho
+skinparam nodesep 80
+skinparam ranksep 100
+
+<style>
+classDiagram {
+  padding : 8
+}
+</style>
+
+top to bottom direction
+
+' ─────────────────────────────────────────
+'  Infrastructure / Persistence
+' ─────────────────────────────────────────
+interface ICollectionOfPublicationsRepositoryJpa {
+    + save(dm: CollectionOfPublicationsDM): CollectionOfPublicationsDM
+    + existsById(id: CollectionOfPublicationsId): boolean
+}
+
+class CollectionOfPublicationsDM {
+    - id: CollectionOfPublicationsId
+    - collectionName: String
+    - genreId: GenreId
+    - ownerId: UserId
+    - isPrivate: boolean
+    - publicUntil: LocalDate
+}
+
+interface IUserRepositoryJPA {
+    + findById(userId: String): Optional<UserDM>
+}
+
+class UserDM {
+    - id: String
+}
+
+' ─────────────────────────────────────────
+'  Adapters
+' ─────────────────────────────────────────
+class CollectionOfPublicationsRESTController {
+    + createCollectionOfPublications(dto: RequestCollectionOfPublicationsDTO, ownerId: String): ResponseEntity<ResponseCollectionOfPublicationsDTO>
+}
+
+class CollectionOfPublicationsMapper <<static>> {
+    + {static} toDTO(collection: CollectionOfPublications): ResponseCollectionOfPublicationsDTO
+    + {static} toGenreId(genreId: String): GenreId
+    + {static} toUserId(userId: String): UserId
+}
+
+record RequestCollectionOfPublicationsDTO {
+    + collectionName: String
+    + genreId: String
+}
+
+class ResponseCollectionOfPublicationsDTO {
+    - collectionName: String
+    - collectionId: String
+    - isPrivate: boolean
+}
+
+class CollectionOfPublicationsLinkProvider {
+    + getOwnerLinks(userId: UserId): List<Link>
+    + getPublicLinks(): List<Link>
+    + getLinks(userId: UserId): List<Link>
+}
+
+class CollectionOfPublicationsRepositoryJpaImpl {
+}
+
+class CollectionOfPublicationsAssembler {
+    + toDM(collection: CollectionOfPublications): CollectionOfPublicationsDM
+    + toDomain(dm: CollectionOfPublicationsDM): CollectionOfPublications
+}
+
+class UserRepositoryJpaImpl {
+}
+
+' ─────────────────────────────────────────
+'  Application
+' ─────────────────────────────────────────
+class CollectionOfPublicationsService {
+    + createAndSave(collectionName: String, genreId: GenreId, userId: UserId): CollectionOfPublications
+}
+
+class CollectionOfPublicationsAuthorizationPolicy {
+    + canCreateCollectionOfPublications(user: User): boolean
+}
+
+' ─────────────────────────────────────────
+'  Domain
+' ─────────────────────────────────────────
+interface ICollectionOfPublicationsRepository {
+    + save(collection: CollectionOfPublications): CollectionOfPublications
+}
+
+class CollectionOfPublicationsFactory {
+    + create(name: String, genreId: GenreId, userId: UserId): CollectionOfPublications
+    + create(id: CollectionOfPublicationsId, name: String, genreId: GenreId, userId: UserId, isPrivate: boolean, publicUntil: LocalDate): CollectionOfPublications
+}
+
+class CollectionOfPublications {
+    - _id: CollectionOfPublicationsId
+    - _collectionName: String
+    - _collectionGenreId: GenreId
+    - _ownerId: UserId
+    - _isPrivate: boolean
+    - publicUntil: LocalDate
+    + id(): CollectionOfPublicationsId
+    + getCollectionName(): String
+    + getCollectionGenre(): GenreId
+    + getOwnerId(): UserId
+    + getIsPrivate(): boolean
+    + getPublicUntil(): LocalDate
+}
+
+class CollectionOfPublicationsId {
+    - collectionOfPub_id: String
+    + getId(): String
+}
+
+interface IUserRepository {
+    + findByID(userId: UserId): Optional<User>
+}
+
+class User {
+    - id: UserId
+    - roles: Set<UserRole>
+    + getUserRoles(): Set<UserRole>
+}
+
+class UserId {
+    - id: String
+}
+
+class GenreId {
+    - genreID: String
+}
+
+' ─────────────────────────────────────────
+'  Relationships
+' ─────────────────────────────────────────
+CollectionOfPublicationsRESTController "1" ..> "1" CollectionOfPublicationsService : uses
+CollectionOfPublicationsRESTController "1" ..> "1" CollectionOfPublicationsMapper : uses
+CollectionOfPublicationsRESTController "1" ..> "1" CollectionOfPublicationsLinkProvider : uses
+CollectionOfPublicationsRESTController ..> RequestCollectionOfPublicationsDTO : receives
+CollectionOfPublicationsRESTController ..> ResponseCollectionOfPublicationsDTO : returns
+
+CollectionOfPublicationsService "1" ..> "1" IUserRepository : uses
+CollectionOfPublicationsService "1" ..> "1" CollectionOfPublicationsAuthorizationPolicy : uses
+CollectionOfPublicationsService "1" ..> "1" CollectionOfPublicationsFactory : uses
+CollectionOfPublicationsService "1" ..> "1" ICollectionOfPublicationsRepository : uses
+
+CollectionOfPublicationsMapper ..> CollectionOfPublications : maps
+CollectionOfPublicationsMapper ..> ResponseCollectionOfPublicationsDTO : creates
+
+CollectionOfPublicationsLinkProvider "1" ..> "1" IUserRepository : uses
+CollectionOfPublicationsLinkProvider "1" ..> "1" CollectionOfPublicationsAuthorizationPolicy : uses
+
+CollectionOfPublicationsAuthorizationPolicy ..> User : checks
+
+CollectionOfPublicationsFactory ..> CollectionOfPublications : creates
+
+IUserRepository "1" ..> "0..1" User : returns
+
+IUserRepository <|.. UserRepositoryJpaImpl : implements
+UserRepositoryJpaImpl "1" ..> "1" IUserRepositoryJPA : uses
+UserRepositoryJpaImpl "1" ..> "1" UserAssembler : uses
+IUserRepositoryJPA "1" ..> "0..1" UserDM : returns
+
+ICollectionOfPublicationsRepository <|.. CollectionOfPublicationsRepositoryJpaImpl : implements
+CollectionOfPublicationsRepositoryJpaImpl "1" ..> "1" ICollectionOfPublicationsRepositoryJpa : uses
+CollectionOfPublicationsRepositoryJpaImpl "1" ..> "1" CollectionOfPublicationsAssembler : uses
+CollectionOfPublicationsRepositoryJpaImpl "1" ..> "1" CollectionOfPublicationsFactory : uses
+ICollectionOfPublicationsRepositoryJpa "1" ..> "0..*" CollectionOfPublicationsDM : returns
+
+CollectionOfPublicationsAssembler "1" ..> "1" CollectionOfPublicationsFactory : uses
+CollectionOfPublicationsAssembler ..> CollectionOfPublicationsDM : reads
+CollectionOfPublicationsAssembler ..> CollectionOfPublications : creates
+
+CollectionOfPublications "1" --> "1" CollectionOfPublicationsId : identified by
+CollectionOfPublications "1" --> "1" GenreId : has genre
+CollectionOfPublications "1" --> "1" UserId : owned by
+
+@enduml

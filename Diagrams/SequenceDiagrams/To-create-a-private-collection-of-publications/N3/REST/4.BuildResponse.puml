@@ -1,0 +1,31 @@
+@startuml
+hide footbox
+autonumber
+title Build Response
+
+participant ":CollectionOfPublicationsRESTController" as Ctrl
+participant ":CollectionOfPublicationsMapper" as Mapper
+participant "response:ResponseCollectionOfPublicationsDTO" as Response
+participant ":CollectionOfPublicationsLinkProvider" as LinkProvider
+
+note over Ctrl #E3F2FD
+<b>Navigation</b>
+---
+[[1.MainDiagram.puml Return to Main Diagram]]
+end note
+
+Ctrl -> Mapper : toDTO(savedCollection)
+activate Mapper
+Mapper -->> Response ** : <<create>>
+Mapper --> Ctrl : response
+deactivate Mapper
+
+Ctrl -> LinkProvider : getOwnerLinks(userId)
+activate LinkProvider
+LinkProvider --> Ctrl : links
+deactivate LinkProvider
+
+Ctrl -> Ctrl : links.add(selfRel)
+Ctrl -> Ctrl : links.forEach(response::add)
+
+@enduml

@@ -1,0 +1,23 @@
+@startuml
+
+hide footbox
+autonumber
+title To create a private collection of publications
+
+actor "Normal User" as User
+participant ":System" as System
+
+User -> System : I want to create a new private collection of publications
+activate System
+User <-- System : What is the collection name?
+deactivate System
+User -> System : collectionName("My Favorites")
+activate System
+User <-- System : Here is the list of available genres, select one
+deactivate System
+User -> System : selectedGenre("Fiction")
+activate System
+System --> User : Private collection of publications created successfully!
+deactivate System
+
+@enduml

@@ -1,0 +1,53 @@
+@startuml
+hide footbox
+autonumber
+title To create a private collection of publications (Process View - Level 2)
+
+actor User
+participant ":Frontend" as FE
+participant "Backend" as BE
+database "Database" as db
+
+== Select Genre ==
+
+User -> FE : I want to create a new\nprivate collection of publications
+activate FE
+
+FE -> BE : OPTIONS /genres
+BE --> FE : 200 OK\nAllow: GET, OPTIONS
+
+FE -> BE : GET /genres?userId={userId}
+activate BE
+BE -> db : SELECT * FROM genres
+activate db
+db --> BE : genreData
+deactivate db
+BE --> FE : 200 OK\nbody: List<GenreDTO>
+deactivate BE
+FE --> User : Display available genres and form
+deactivate FE
+
+== Create Private Collection ==
+
+User -> FE : collectionName, selectedGenreId
+activate FE
+
+FE -> BE : OPTIONS /collection-of-publications
+BE --> FE : 200 OK\nAllow: POST, OPTIONS
+
+FE -> BE : POST /collection-of-publications/?ownerId={userId}\nbody: { collectionName, genreId }
+activate BE
+BE -> db : SELECT * FROM users WHERE id = ?
+activate db
+db --> BE : userData
+deactivate db
+BE -> db : INSERT INTO collectionsOfPublications ...
+activate db
+db --> BE : savedData
+deactivate db
+BE --> FE : 201 Created\nbody: ResponseCollectionOfPublicationsDTO
+deactivate BE
+FE --> User : Private collection created successfully!
+deactivate FE
+
+@enduml
