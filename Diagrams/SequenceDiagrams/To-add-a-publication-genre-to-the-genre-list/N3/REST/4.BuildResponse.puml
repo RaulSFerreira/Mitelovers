@@ -5,23 +5,25 @@ title Build Response
 
 participant ":GenreRESTController" as Ctrl
 participant ":GenreMapper" as Mapper
-participant "response:GenreResponseDTO" as Response
 participant ":GenreLinkProvider" as LinkProvider
 
 note over Ctrl #E3F2FD
 <b>Navigation</b>
 ---
-[[1_BackendMainDiagram.puml Return to Main Diagram]]
+[[1.MainDiagram.puml Return to Main Diagram]]
 end note
 
-Ctrl -> Mapper : toDTO(genre)
+Ctrl -> Mapper : toDTO(savedGenre)
 activate Mapper
-Mapper -->> Response ** : <<create>>
+create "response:GenreResponseDTO" as Response
+Mapper -->> Response : <<create>>
 Mapper --> Ctrl : response
 deactivate Mapper
 
-Ctrl -> LinkProvider : getLinks(userId)
+Ctrl -> LinkProvider : getLinks(id)
 activate LinkProvider
+LinkProvider ->o] : SELECT * FROM users WHERE id = ?
+LinkProvider <--o] : userData
 LinkProvider --> Ctrl : links
 deactivate LinkProvider
 

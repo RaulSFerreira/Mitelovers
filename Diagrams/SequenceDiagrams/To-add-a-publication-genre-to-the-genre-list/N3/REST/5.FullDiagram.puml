@@ -1,53 +1,60 @@
 @startuml
 hide footbox
 autonumber
-title To add a publication genre (Process Level 3 - Full)
+title To add a publication genre (Process Level 3 – Full REST)
 
-actor Administrator
-participant ":UI" as UI
+participant ":Router" as Router
 participant ":GenreRESTController" as Ctrl
-participant ":GenreMapper" as Mapper
-participant "response:GenreResponseDTO" as Response
-participant ":GenreLinkProvider" as LinkProvider
+participant ":UserMapper" as UserMapper
 participant ":GenreService" as Service
 participant ":IUserRepository" as UserRepo
 participant ":IUserRepositoryJPA" as UserJPA
 participant ":GenreAuthorizationPolicy" as Policy
 participant ":IGenreRepository" as Repo
-participant ":IGenreRepositoryJPA" as JpaRepo
+participant ":IGenreRepositoryJpa" as JpaRepo
 participant ":GenreAssembler" as Assembler
 participant ":GenreFactory" as Factory
-database "DB" as DB
+participant ":GenreMapper" as Mapper
+participant ":GenreLinkProvider" as LinkProvider
 
-Administrator -> UI : I want to add a new genre
-activate UI
-UI --> Administrator : What is the genre name?
-deactivate UI
-Administrator -> UI : genreName("Drama")
-activate UI
+[o-> Router : OPTIONS /genres?userId={userId}
+activate Router
+Router -> Ctrl : optionsRoot(userId)
+activate Ctrl
+Ctrl --> Router : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate Ctrl
+[o<-- Router : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate Router
 
-UI -> Ctrl : POST /genres?userId={userId}\n body: { genreName }
+[o-> Router : POST /genres?userId={userId}\nbody: { genreName }
+activate Router
+
+Router -> Ctrl : createGenre(dto, userId)
 activate Ctrl
 
-Ctrl -> Service : createAndSave(dto.genreName(), userId)
+Ctrl -> UserMapper : toUserId(userId)
+activate UserMapper
+UserMapper --> Ctrl : id: UserId
+deactivate UserMapper
+
+Ctrl -> Service : createAndSave(dto.genreName(), id)
 activate Service
 
-Service -> UserRepo : findByID(userId)
+Service -> UserRepo : findByID(id)
 activate UserRepo
-UserRepo -> UserJPA : findById(userId)
+UserRepo -> UserJPA : findById(id.id())
 activate UserJPA
-UserJPA -> DB : SELECT * FROM users WHERE id = ?
-activate DB
-DB --> UserJPA : data
-deactivate DB
+UserJPA ->o] : SELECT * FROM users WHERE id = ?
+UserJPA <--o] : data
 UserJPA --> UserRepo : Optional<UserDM>
 deactivate UserJPA
 UserRepo --> Service : Optional<User>
 deactivate UserRepo
 
 alt user not found
-    Service --> Ctrl : IllegalArgumentException
-    Ctrl --> UI : 400 Bad Request
+    Service --> Ctrl : throw IllegalArgumentException
+    Ctrl --> Router : 400 Bad Request
+    [o<-- Router : 400 Bad Request
 end
 
 Service -> Policy : canCreateGenre(user)
@@ -55,27 +62,27 @@ activate Policy
 Policy --> Service : boolean
 deactivate Policy
 
-alt not allowed
-    Service --> Ctrl : AccessDeniedException
-    Ctrl --> UI : 403 Forbidden
+alt not authorized
+    Service --> Ctrl : throw AccessDeniedException
+    Ctrl --> Router : 403 Forbidden
+    [o<-- Router : 403 Forbidden
 end
 
 Service -> Repo : findByTitle(genreType)
 activate Repo
 Repo -> JpaRepo : findByGenreType(genreType)
 activate JpaRepo
-JpaRepo -> DB : SELECT * FROM genres WHERE genre_type = ?
-activate DB
-DB --> JpaRepo : result
-deactivate DB
+JpaRepo ->o] : SELECT * FROM genres WHERE genre_type = ?
+JpaRepo <--o] : result
 JpaRepo --> Repo : Optional<GenreDM>
 deactivate JpaRepo
 Repo --> Service : Optional<Genre>
 deactivate Repo
 
 alt genre already exists
-    Service --> Ctrl : IllegalArgumentException
-    Ctrl --> UI : 400 Bad Request
+    Service --> Ctrl : throw IllegalArgumentException
+    Ctrl --> Router : 400 Bad Request
+    [o<-- Router : 400 Bad Request
 end
 
 Service -> Factory : create(genreType)
@@ -87,51 +94,59 @@ deactivate Factory
 
 Service -> Repo : save(genre)
 activate Repo
+
 Repo -> Assembler : toDM(genre)
 activate Assembler
 create "genreDM:GenreDM" as GenreDM
 Assembler -->> GenreDM : <<create>>
 Assembler --> Repo : genreDM
 deactivate Assembler
+
 Repo -> JpaRepo : save(genreDM)
 activate JpaRepo
-JpaRepo -> DB : INSERT INTO genres ...
-activate DB
-DB --> JpaRepo : data
-deactivate DB
+JpaRepo ->o] : INSERT INTO genres ...
+JpaRepo <--o] : savedData
 create "savedDM:GenreDM" as SavedDM
 JpaRepo -->> SavedDM : <<create>>
 JpaRepo --> Repo : savedDM
 deactivate JpaRepo
+
 Repo -> Assembler : toDomain(savedDM)
 activate Assembler
+Assembler -> Factory : create(genreId, genreType)
+activate Factory
 create "savedGenre:Genre" as SavedGenre
-Assembler -->> SavedGenre : <<create>>
+Factory -->> SavedGenre : <<create>>
+Factory --> Assembler : savedGenre
+deactivate Factory
 Assembler --> Repo : savedGenre
 deactivate Assembler
+
 Repo --> Service : savedGenre
 deactivate Repo
 
-Service --> Ctrl : savedGenre
+Service --> Ctrl : savedGenre: Genre
 deactivate Service
 
-Ctrl -> Mapper : toDTO(genre)
+Ctrl -> Mapper : toDTO(savedGenre)
 activate Mapper
-Mapper -->> Response ** : <<create>>
+create "response:GenreResponseDTO" as Response
+Mapper -->> Response : <<create>>
 Mapper --> Ctrl : response
 deactivate Mapper
 
-Ctrl -> LinkProvider : getLinks(userId)
+Ctrl -> LinkProvider : getLinks(id)
 activate LinkProvider
+LinkProvider ->o] : SELECT * FROM users WHERE id = ?
+LinkProvider <--o] : userData
 LinkProvider --> Ctrl : links
 deactivate LinkProvider
 
 Ctrl -> Ctrl : links.forEach(response::add)
 
-Ctrl --> UI : 201 Created\n body: GenreResponseDTO
+Ctrl --> Router : 201 Created\nbody: GenreResponseDTO
 deactivate Ctrl
-
-UI --> Administrator : Genre successfully added!
-deactivate UI
+[o<-- Router : 201 Created\nbody: GenreResponseDTO
+deactivate Router
 
 @enduml

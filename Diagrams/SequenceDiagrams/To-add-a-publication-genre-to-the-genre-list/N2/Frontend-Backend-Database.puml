@@ -1,33 +1,27 @@
 @startuml
 hide footbox
 autonumber
-title To add a publication genre (Process View Level 2)
+title To add a publication genre (Process View – Level 2)
 
-participant ":UI\n[Frontend]" as UI
-participant ":GenreRESTController\n[Backend]" as Backend
-database "DB\n[Database]" as DB
+actor User
+participant ":Frontend" as FE
+participant "Backend" as BE
+database "Database" as db
 
-== POST /genres ==
+== Add Genre ==
 
-UI -> Backend : POST /genres?userId={userId}\n body: { genreName }
-activate Backend
+User -> FE : I want to add a new genre to the official list
+FE -> BE : OPTIONS /genres?userId={userId}
+BE --> FE : 200 OK\nAllow: GET, POST, OPTIONS
 
-Backend -> DB : SELECT * FROM users WHERE id = ?
-activate DB
-DB --> Backend : userData
-deactivate DB
-
-Backend -> DB : SELECT * FROM genres WHERE genre_type = ?
-activate DB
-DB --> Backend : result
-deactivate DB
-
-Backend -> DB : INSERT INTO genres ...
-activate DB
-DB --> Backend : savedData
-deactivate DB
-
-Backend --> UI : 201 Created\n body: GenreResponseDTO
-deactivate Backend
+FE -> BE : POST /genres?userId={userId}\nbody: { genreName }
+BE -> db : SELECT * FROM users WHERE id = ?
+db --> BE : userData
+BE -> db : SELECT * FROM genres WHERE genre_type = ?
+db --> BE : result
+BE -> db : INSERT INTO genres ...
+db --> BE : savedData
+BE --> FE : 201 Created\nbody: GenreResponseDTO
+FE --> User : Genre successfully added!
 
 @enduml

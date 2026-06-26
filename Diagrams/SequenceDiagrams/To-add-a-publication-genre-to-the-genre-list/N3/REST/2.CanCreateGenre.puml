@@ -6,29 +6,22 @@ title Can Create Genre
 participant ":GenreService" as Service
 participant ":IUserRepository" as UserRepo
 participant ":IUserRepositoryJPA" as UserJPA
-database "DB" as DB
 participant ":GenreAuthorizationPolicy" as Policy
 
 note over Service #E3F2FD
 <b>Navigation</b>
 ---
-[[1_BackendMainDiagram.puml Return to Main Diagram]]
+[[1.MainDiagram.puml Return to Main Diagram]]
 end note
 
 Service -> UserRepo : findByID(userId)
 activate UserRepo
-
-UserRepo -> UserJPA : findById(userId)
+UserRepo -> UserJPA : findById(userId.id())
 activate UserJPA
-
-UserJPA -> DB : SELECT * FROM users WHERE id = ?
-activate DB
-DB --> UserJPA : data
-deactivate DB
-
+UserJPA ->o] : SELECT * FROM users WHERE id = ?
+UserJPA <--o] : data
 UserJPA --> UserRepo : Optional<UserDM>
 deactivate UserJPA
-
 UserRepo --> Service : Optional<User>
 deactivate UserRepo
 
@@ -41,7 +34,7 @@ activate Policy
 Policy --> Service : boolean
 deactivate Policy
 
-alt not allowed
+alt not authorized
     Service --> Service : throw AccessDeniedException
 end
 

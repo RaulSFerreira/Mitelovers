@@ -2,7 +2,6 @@
 title To add a publication genre (REST)
 
 skinparam linetype ortho
-skinparam packageStyle rectangle
 skinparam nodesep 80
 skinparam ranksep 100
 
@@ -14,118 +13,128 @@ classDiagram {
 
 top to bottom direction
 
-' ── UI Layer ───────────────────────────────────────────────
-package "UI" {
-    class UI {
-    }
+' ─────────────────────────────────────────
+'  Infrastructure / Persistence
+' ─────────────────────────────────────────
+interface IGenreRepositoryJpa {
+    + findByGenreType(genreType: String): Optional<GenreDM>
+    + save(genreDM: GenreDM): GenreDM
 }
 
-' ── Application Layer ──────────────────────────────────────
-package "Application" {
-    class GenreRESTController {
-        + createGenre(dto: GenreRequestDTO, userId: UserId): ResponseEntity<GenreResponseDTO>
-        + getGenres(): ResponseEntity<List<GenreResponseDTO>>
-    }
-
-    class GenreService {
-        + createAndSave(genreType: String, userId: UserId): Genre
-        + findAll(): List<Genre>
-    }
-
-    class GenreMapper {
-        + {static} toDTO(genre: Genre): GenreResponseDTO
-        + {static} toDTOs(genres: List<Genre>): List<GenreResponseDTO>
-    }
-
-    class GenreLinkProvider {
-        + getLinks(userId: UserId): List<Link>
-    }
-
-    class GenreRequestDTO {
-        - genreName: String
-    }
-
-    class GenreResponseDTO {
-        - id: String
-        - genreType: String
-    }
+class GenreDM {
+    - id: GenreId
+    - genreType: String
+    + getId(): GenreId
+    + getGenreType(): String
 }
 
-' ── Domain Layer ───────────────────────────────────────────
-package "Domain" {
-    interface IUserRepository {
-        + findByID(userId: UserId): Optional<User>
-    }
-
-    interface IGenreRepository {
-        + save(genre: Genre): Genre
-        + findByTitle(title: String): Optional<Genre>
-        + findAll(): List<Genre>
-        + findById(genreId: GenreId): Optional<Genre>
-    }
-
-    class GenreAuthorizationPolicy {
-        + canCreateGenre(user: User): boolean
-    }
-
-    class GenreFactory {
-        + create(genreType: String): Genre
-        + create(genreId: GenreId, genreType: String): Genre
-    }
-
-    class Genre {
-        - id: GenreId
-        - genreType: String
-        + id(): GenreId
-        + getGenreType(): String
-    }
-
-    class User {
-        - id: UserId
-    }
+interface IUserRepositoryJPA {
+    + findById(userId: String): Optional<UserDM>
 }
 
-' ── Infrastructure Layer ───────────────────────────────────
-package "Infrastructure" {
-    class GenreRepositoryJpaImpl {
-    }
-
-    class UserRepositoryJpaImpl {
-    }
-
-    interface IGenreRepositoryJpa {
-        + findByGenreType(genreType: String): Optional<GenreDM>
-        + save(genreDM: GenreDM): GenreDM
-    }
-
-    interface IUserRepositoryJpa {
-        + findById(userId: UserId): Optional<UserDM>
-    }
-
-    class GenreAssembler {
-        + toDM(genre: Genre): GenreDM
-        + toDomain(dm: GenreDM): Genre
-    }
-
-    class GenreDM {
-        - id: GenreId
-        - genreType: String
-        + getId(): GenreId
-        + getGenreType(): String
-    }
-
-    class UserDM {
-        - id: UserId
-        + getId(): UserId
-    }
-
-    Rectangle Database {
-    }
+class UserDM {
+    - id: String
 }
 
-' ── Relationships ──────────────────────────────────────────
-UI "1" ..> "1" GenreRESTController : uses
+' ─────────────────────────────────────────
+'  Adapters
+' ─────────────────────────────────────────
+class GenreRESTController {
+    + createGenre(dto: GenreRequestDTO, userId: String): ResponseEntity<GenreResponseDTO>
+    + getGenres(): ResponseEntity<List<GenreResponseDTO>>
+    + optionsRoot(userId: String): ResponseEntity<Void>
+}
 
+class GenreMapper <<static>> {
+    + {static} toDTO(genre: Genre): GenreResponseDTO
+    + {static} toDTOs(genres: List<Genre>): List<GenreResponseDTO>
+}
+
+record GenreRequestDTO {
+    + genreName: String
+}
+
+class GenreResponseDTO {
+    - id: String
+    - genreType: String
+}
+
+class GenreLinkProvider {
+    + getLinks(userId: UserId): List<Link>
+}
+
+class GenreRepositoryJpaImpl {
+}
+
+class GenreAssembler {
+    + toDM(genre: Genre): GenreDM
+    + toDomain(dm: GenreDM): Genre
+}
+
+class UserRepositoryJpaImpl {
+}
+
+class UserAssembler {
+    + toDomain(dm: UserDM): User
+}
+
+' ─────────────────────────────────────────
+'  Application
+' ─────────────────────────────────────────
+class GenreService {
+    + createAndSave(genreType: String, userId: UserId): Genre
+    + findAll(): List<Genre>
+    + canCreateGenre(userId: UserId): boolean
+}
+
+class GenreAuthorizationPolicy {
+    + canCreateGenre(user: User): boolean
+}
+
+' ─────────────────────────────────────────
+'  Domain
+' ─────────────────────────────────────────
+interface IGenreRepository {
+    + save(genre: Genre): Genre
+    + findByTitle(title: String): Optional<Genre>
+    + findAll(): List<Genre>
+    + findById(genreId: GenreId): Optional<Genre>
+}
+
+interface IUserRepository {
+    + findByID(userId: UserId): Optional<User>
+}
+
+class GenreFactory {
+    + create(genreType: String): Genre
+    + create(genreId: GenreId, genreType: String): Genre
+}
+
+class Genre {
+    - id: GenreId
+    - genreType: String
+    + id(): GenreId
+    + getGenreType(): String
+}
+
+class GenreId {
+    - genreID: String
+    + getID(): String
+}
+
+class User {
+    - id: UserId
+    - roles: Set<UserRole>
+    + getUserRoles(): Set<UserRole>
+}
+
+class UserId {
+    - id: String
+}
+
+' ─────────────────────────────────────────
+'  Relationships
+' ─────────────────────────────────────────
 GenreRESTController "1" ..> "1" GenreService : uses
 GenreRESTController "1" ..> "1" GenreMapper : uses
 GenreRESTController "1" ..> "1" GenreLinkProvider : uses
@@ -140,27 +149,31 @@ GenreService "1" ..> "1" IGenreRepository : uses
 GenreMapper ..> Genre : maps
 GenreMapper ..> GenreResponseDTO : creates
 
-GenreLinkProvider "1" ..> "1" GenreAuthorizationPolicy : uses
 GenreLinkProvider "1" ..> "1" IUserRepository : uses
+GenreLinkProvider "1" ..> "1" GenreAuthorizationPolicy : uses
+
+GenreAuthorizationPolicy ..> User : checks
+
+IUserRepository "1" ..> "0..1" User : returns
 
 IUserRepository <|.. UserRepositoryJpaImpl : implements
-IUserRepositoryJpa <.. UserRepositoryJpaImpl : uses
+UserRepositoryJpaImpl "1" ..> "1" IUserRepositoryJPA : uses
+UserRepositoryJpaImpl "1" ..> "1" UserAssembler : uses
+IUserRepositoryJPA "1" ..> "0..1" UserDM : returns
 
 IGenreRepository <|.. GenreRepositoryJpaImpl : implements
-IGenreRepositoryJpa <.. GenreRepositoryJpaImpl : uses
-
+GenreRepositoryJpaImpl "1" ..> "1" IGenreRepositoryJpa : uses
 GenreRepositoryJpaImpl "1" ..> "1" GenreAssembler : uses
-GenreRepositoryJpaImpl "1" ..> "1" GenreFactory : uses
+IGenreRepositoryJpa "1" ..> "0..*" GenreDM : returns
 
-GenreAssembler "1" ..> "1" GenreDM : creates
-GenreAssembler "1" ..> "1" Genre : creates
 GenreAssembler "1" ..> "1" GenreFactory : uses
+GenreAssembler ..> GenreDM : reads
+GenreAssembler ..> Genre : creates
 
-GenreFactory "1" ..> "1" Genre : creates
+GenreFactory ..> Genre : creates
 
-IUserRepositoryJpa "1" ..> "0..1" UserDM : retrieves
-IUserRepositoryJpa "1" ...> "1" Database : queries
-IGenreRepositoryJpa "1" ..> "0..*" GenreDM : retrieves
-IGenreRepositoryJpa "1" ...> "1" Database : queries
+Genre "1" --> "1" GenreId : identified by
+
+User "1" --> "1" UserId : identified by
 
 @enduml
