@@ -193,7 +193,7 @@ public class CollectionOfPublicationsRESTController {
 
             collectionService.makeCollectionPublic(collectionIdVO, userIdVO);
 
-            CollectionOfPublications collection = collectionService.findById(collectionIdVO);
+            CollectionOfPublications collection = collectionService.findById(collectionIdVO, userIdVO);
 
             ResponseCollectionOfPublicationsDTO result = CollectionOfPublicationsMapper.toDTO(collection);
 
@@ -223,13 +223,16 @@ public class CollectionOfPublicationsRESTController {
      * <p>{@code OPTIONS} is always included. {@code PATCH} is included only if the
      * requesting user is authorized to share a collection of publications.</p>
      *
-     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @param collectionId the identifier of the collection; must not be {@code null}
+     * @param userId       the identifier of the requesting user; may be {@code null} for anonymous users
      * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
      * {@code 404 Not Found} if the user does not exist;
      * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/{collectionId}/make-public", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsMakePublic(@RequestParam(required = false) String userId) {
+    public ResponseEntity<Void> optionsMakePublic(
+            @PathVariable String collectionId,
+            @RequestParam(required = false) String userId) {
 
         List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
 
@@ -284,7 +287,7 @@ public class CollectionOfPublicationsRESTController {
 
             collectionService.makeCollectionPrivate(collectionIdVO, userIdVO);
 
-            CollectionOfPublications collection = collectionService.findById(collectionIdVO);
+            CollectionOfPublications collection = collectionService.findById(collectionIdVO, userIdVO);
 
             ResponseCollectionOfPublicationsDTO result = CollectionOfPublicationsMapper.toDTO(collection);
 
@@ -314,13 +317,16 @@ public class CollectionOfPublicationsRESTController {
      * <p>{@code OPTIONS} is always included. {@code PATCH} is included only if the
      * requesting user is authorized to share a collection of publications.</p>
      *
-     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @param collectionId the identifier of the collection; must not be {@code null}
+     * @param userId       the identifier of the requesting user; may be {@code null} for anonymous users
      * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
      * {@code 404 Not Found} if the user does not exist;
      * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/{collectionId}/make-private", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsMakePrivate(@RequestParam(required = false) String userId) {
+    public ResponseEntity<Void> optionsMakePrivate(
+            @PathVariable String collectionId,
+            @RequestParam(required = false) String userId) {
 
         List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
 
@@ -382,7 +388,7 @@ public class CollectionOfPublicationsRESTController {
 
             collectionService.makeCollectionPublicUntil(collectionIdVO, publicUntil, userIdVO);
 
-            CollectionOfPublications collection = collectionService.findById(collectionIdVO);
+            CollectionOfPublications collection = collectionService.findById(collectionIdVO, userIdVO);
 
             ResponseCollectionOfPublicationsDTO result = CollectionOfPublicationsMapper.toDTO(collection);
 
@@ -413,13 +419,16 @@ public class CollectionOfPublicationsRESTController {
      * <p>{@code OPTIONS} is always included. {@code PATCH} is included only if the
      * requesting user is authorized to make a collection public until a specified date.</p>
      *
-     * @param userId the identifier of the requesting user; may be {@code null} for anonymous users
+     * @param collectionId the identifier of the collection; must not be {@code null}
+     * @param userId       the identifier of the requesting user; may be {@code null} for anonymous users
      * @return {@code 200 OK} with the {@code Allow} header reflecting the user's permissions;
      * {@code 404 Not Found} if the user does not exist;
      * {@code 400 Bad Request} if the user identifier is invalid
      */
     @RequestMapping(value = "/{collectionId}/make-public-until", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsMakePublicUntil(@RequestParam(required = false) String userId) {
+    public ResponseEntity<Void> optionsMakePublicUntil(
+            @PathVariable String collectionId,
+            @RequestParam(required = false) String userId) {
 
         List<HttpMethod> allowedMethods = new ArrayList<>(List.of(HttpMethod.OPTIONS));
 
@@ -509,13 +518,13 @@ public class CollectionOfPublicationsRESTController {
     /**
      * Returns the allowed HTTP methods for the {@code /public/genre/{genreId}} endpoint.
      *
-     * @return HTTP 200 with the Allow header set to GET, OPTIONS
+     * @param genreId the identifier of the genre; must not be {@code null}
+     * @return {@code 200 OK} with the {@code Allow} header set to {@code GET, OPTIONS}
      */
     @RequestMapping(value = "/public/genre/{genreId}", method = RequestMethod.OPTIONS)
-    public ResponseEntity<Void> optionsPublicByGenre() {
+    public ResponseEntity<Void> optionsPublicByGenre(@PathVariable String genreId) {
         return ResponseEntity.ok()
-                .allow(HttpMethod.GET,
-                        HttpMethod.OPTIONS)
+                .allow(HttpMethod.GET, HttpMethod.OPTIONS)
                 .build();
     }
 
@@ -549,7 +558,7 @@ public class CollectionOfPublicationsRESTController {
                     CollectionOfPublicationsMapper.toUserId(userId);
 
             List<CollectionOfPublications> collections =
-                    collectionService.findAllByOwnerId(userIdVO);
+                    collectionService.findAllByOwnerId(userIdVO, userIdVO);
 
             List<ResponseCollectionOfPublicationsDTO> response =
                     collections.stream()
@@ -619,7 +628,7 @@ public class CollectionOfPublicationsRESTController {
 
         try {
             CollectionOfPublicationsId collectionIdVo = CollectionOfPublicationsMapper.toCollectionId(collectionId);
-            CollectionOfPublications collection = collectionService.findById(collectionIdVo);
+            CollectionOfPublications collection = collectionService.findPublicById(collectionIdVo);
             ResponseCollectionOfPublicationsDTO responseDTO = CollectionOfPublicationsMapper.toDTO(collection);
 
             List<Link> links = linkProvider.getPublicLinks();

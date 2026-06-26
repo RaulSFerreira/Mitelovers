@@ -295,7 +295,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(true);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -363,7 +363,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(false);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -568,7 +568,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(true);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -779,7 +779,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(true);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -851,7 +851,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(false);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -1160,7 +1160,7 @@ class CollectionOfPublicationsRESTControllerTest {
 
         when(collectionDouble.id()).thenReturn(collectionIdDouble);
         when(collectionIdDouble.toString()).thenReturn("collection-123");
-        when(collectionService.findAllByOwnerId(userIdDouble)).thenReturn(List.of(collectionDouble));
+        when(collectionService.findAllByOwnerId(userIdDouble, userIdDouble)).thenReturn(List.of(collectionDouble));
         when(linkProvider.getOwnerLinks(userIdDouble)).thenReturn(new ArrayList<>());
 
         try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
@@ -1212,7 +1212,7 @@ class CollectionOfPublicationsRESTControllerTest {
     }
 
     @Test
-    void findCollectionsByOwnerId_shouldReturnInternalServerError_onException() {
+    void findCollectionsByOwnerId_shouldReturnInternalServerError_onException() throws InstanceNotFoundException {
 
         // ARRANGE
         String userId = "user-123";
@@ -1227,7 +1227,7 @@ class CollectionOfPublicationsRESTControllerTest {
                             CollectionOfPublicationsMapper.toUserId(any()))
                     .thenReturn(userIdDouble);
 
-            when(collectionService.findAllByOwnerId(userIdDouble))
+            when(collectionService.findAllByOwnerId(userIdDouble, userIdDouble))
                     .thenThrow(new RuntimeException());
 
             // ACT
@@ -1268,7 +1268,7 @@ class CollectionOfPublicationsRESTControllerTest {
                         true
                 );
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findPublicById(collectionIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getPublicLinks())
@@ -1310,7 +1310,7 @@ class CollectionOfPublicationsRESTControllerTest {
         CollectionOfPublicationsId collectionIdVO =
                 mock(CollectionOfPublicationsId.class);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findPublicById(collectionIdVO))
                 .thenThrow(new InstanceNotFoundException("not found"));
 
         try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
@@ -1344,7 +1344,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 mock(CollectionOfPublicationsId.class);
 
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findPublicById(collectionIdVO))
                 .thenThrow(new RuntimeException());
 
         try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
@@ -1663,10 +1663,14 @@ class CollectionOfPublicationsRESTControllerTest {
         assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
     }
 
+// -------------------------------------------------------------------------
+// optionsMakePublic
+// -------------------------------------------------------------------------
+
     @Test
     void optionsMakePublic_shouldReturnOptionsOnly_whenNoUserIdProvided() {
         // ACT
-        ResponseEntity<Void> response = controller.optionsMakePublic(null);
+        ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", null);
 
         // ASSERT
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1688,7 +1692,7 @@ class CollectionOfPublicationsRESTControllerTest {
             when(collectionService.canShareCollection(userIdVO)).thenReturn(true);
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublic("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1711,7 +1715,7 @@ class CollectionOfPublicationsRESTControllerTest {
             when(collectionService.canShareCollection(userIdVO)).thenReturn(false);
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublic("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1735,7 +1739,7 @@ class CollectionOfPublicationsRESTControllerTest {
                     .thenThrow(new UsernameNotFoundException("not found"));
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublic("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
@@ -1752,7 +1756,7 @@ class CollectionOfPublicationsRESTControllerTest {
                     .thenThrow(new IllegalArgumentException());
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublic("bad-id");
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "bad-id");
 
             // ASSERT
             assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
@@ -1762,7 +1766,7 @@ class CollectionOfPublicationsRESTControllerTest {
     @Test
     void optionsMakePrivate_shouldReturnOptionsOnly_whenNoUserIdProvided() {
         // ACT
-        ResponseEntity<Void> response = controller.optionsMakePrivate(null);
+        ResponseEntity<Void> response = controller.optionsMakePrivate(null, "collection-123");
 
         // ASSERT
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1784,7 +1788,7 @@ class CollectionOfPublicationsRESTControllerTest {
             when(collectionService.canShareCollection(userIdVO)).thenReturn(true);
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePrivate("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1807,7 +1811,7 @@ class CollectionOfPublicationsRESTControllerTest {
             when(collectionService.canShareCollection(userIdVO)).thenReturn(false);
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePrivate("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1831,7 +1835,7 @@ class CollectionOfPublicationsRESTControllerTest {
                     .thenThrow(new UsernameNotFoundException("not found"));
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePrivate("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
@@ -1848,7 +1852,7 @@ class CollectionOfPublicationsRESTControllerTest {
                     .thenThrow(new IllegalArgumentException());
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePrivate("bad-id");
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "bad-id");
 
             // ASSERT
             assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
@@ -1858,7 +1862,7 @@ class CollectionOfPublicationsRESTControllerTest {
     @Test
     void optionsMakePublicUntil_shouldReturnOptionsOnly_whenNoUserIdProvided() {
         // ACT
-        ResponseEntity<Void> response = controller.optionsMakePublicUntil(null);
+        ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", null);
 
         // ASSERT
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1880,7 +1884,7 @@ class CollectionOfPublicationsRESTControllerTest {
             when(collectionService.canMakeCollectionPublicUntil(userIdVO)).thenReturn(true);
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublicUntil("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1903,7 +1907,7 @@ class CollectionOfPublicationsRESTControllerTest {
             when(collectionService.canMakeCollectionPublicUntil(userIdVO)).thenReturn(false);
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublicUntil("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
@@ -1927,7 +1931,7 @@ class CollectionOfPublicationsRESTControllerTest {
                     .thenThrow(new UsernameNotFoundException("not found"));
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublicUntil("user-123");
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "user-123");
 
             // ASSERT
             assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
@@ -1944,7 +1948,7 @@ class CollectionOfPublicationsRESTControllerTest {
                     .thenThrow(new IllegalArgumentException());
 
             // ACT
-            ResponseEntity<Void> response = controller.optionsMakePublicUntil("bad-id");
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "bad-id");
 
             // ASSERT
             assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
@@ -1955,7 +1959,7 @@ class CollectionOfPublicationsRESTControllerTest {
     void optionsPublicByGenre_shouldReturnOkWithAllowHeader() {
 
         // ACT
-        ResponseEntity<Void> response = controller.optionsPublicByGenre();
+        ResponseEntity<Void> response = controller.optionsPublicByGenre("genre-123");
 
         // ASSERT
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
