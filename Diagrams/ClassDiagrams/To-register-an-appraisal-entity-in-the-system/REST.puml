@@ -1,0 +1,219 @@
+@startuml
+title Register Appraisal Entity (REST)
+
+skinparam linetype ortho
+
+package "infrastructure/ persistence" {
+    package "user" {
+        interface IUserRepositoryJPA {
+            + findById(String userId): Optional<UserDM>
+        }
+        class UserDM {
+            - userId: String
+            - name: String
+            - email: String
+            - role: String
+        }
+    }
+    package "appraisalentity" {
+        interface IAppraisalEntityRepositoryJPA {
+            + save(AppraisalEntityDM apEnDM): AppraisalEntityDM
+            + findById(String apEnId): Optional<AppraisalEntityDM>
+            + findAll(): List<AppraisalEntityDM>
+        }
+        class AppraisalEntityDM {
+            - apEnId: String
+            - name: String
+            - contact: Contact
+            - publicationTypeIds: List<PublicationTypeId>
+            - genreIds: List<GenreId>
+        }
+    }
+}
+
+package "adapters" {
+    package "controller" {
+        class AppraisalEntityRESTController {
+            + optionsRoot(String userId): ResponseEntity<Void>
+            + registerAppraisalEntity(RequestAppraisalEntityDTO dto,\nString userId): ResponseEntity<ResponseAppraisalEntityDTO>
+            + findAll(): ResponseEntity<List<ResponseAppraisalEntityDTO>>
+            + findById(String apEnId): ResponseEntity<ResponseAppraisalEntityDTO>
+        }
+    }
+    package "mapper" {
+        class AppraisalEntityMapper {
+            + toContact(RequestAppraisalEntityDTO dto): Contact
+            + toPubTypeIds(RequestAppraisalEntityDTO dto): List<PublicationTypeId>
+            + toGenreIds(RequestAppraisalEntityDTO dto): List<GenreId>
+            + toDTO(AppraisalEntity apEn): ResponseAppraisalEntityDTO
+            + toApEnId(String id): AppraisalEntityId
+        }
+    }
+    package "dto" {
+        record RequestAppraisalEntityDTO {
+            - name: String
+            - phoneNumber: String
+            - extension: String
+            - email: String
+            - street: String
+            - number: String
+            - zipCode: String
+            - cityId: String
+            - publicationTypeIds: List<String>
+            - genreIds: List<String>
+        }
+        record ResponseAppraisalEntityDTO {
+            - apEnId: String
+            - name: String
+            - publicationTypeIds: List<String>
+            - genreIds: List<String>
+        }
+    }
+    package "linkprovider" {
+        class AppraisalEntityLinkProvider {
+            + getPublicLinks(): List<Link>
+            + getAdminLinks(UserId userId): List<Link>
+        }
+    }
+    package "user" {
+        class UserRepositoryJPAImpl {
+            + findByID(UserId userId): Optional<User>
+        }
+        class UserAssembler {
+            + toDomain(UserDM userDM): User
+        }
+    }
+    package "appraisalentity" {
+        class AppraisalEntityRepositoryJPAImpl {
+            + save(AppraisalEntity apEn): AppraisalEntity
+            + findById(AppraisalEntityId id): Optional<AppraisalEntity>
+            + findAll(): List<AppraisalEntity>
+        }
+        class AppraisalEntityAssembler {
+            + toDM(AppraisalEntity apEn): AppraisalEntityDM
+            + toDomain(AppraisalEntityDM apEnDM): AppraisalEntity
+        }
+    }
+}
+
+package "application" {
+    class AppraisalEntityService {
+        + createAndSave(String name, Contact contact,\nList<PublicationTypeId> pubTypes, List<GenreId> genres,\nUserId userId): AppraisalEntity
+        + findById(AppraisalEntityId id): AppraisalEntity
+        + findAll(): List<AppraisalEntity>
+        + canCreateAppraisalEntity(UserId userId): boolean
+    }
+    class AppraisalEntityAuthorizationPolicy {
+        + canRegisterAppraisalEntity(User user): boolean
+    }
+}
+
+package "domain" {
+    package "user" {
+        interface IUserRepository {
+            + findByID(UserId userId): Optional<User>
+        }
+        class UserFactory {
+            + create(UserId userId, String name, String email, String role): User
+        }
+        class User {
+            - userId: UserId
+            - name: String
+            - email: String
+            - role: String
+        }
+    }
+    package "appraisalentity" {
+        interface IAppraisalEntityRepository {
+            + save(AppraisalEntity apEn): AppraisalEntity
+            + findById(AppraisalEntityId id): Optional<AppraisalEntity>
+            + findAll(): List<AppraisalEntity>
+            + existsById(AppraisalEntityId id): boolean
+        }
+        class AppraisalEntityFactory {
+            + create(String name, Contact contact,\nList<PublicationTypeId> pubTypes, List<GenreId> genres): AppraisalEntity
+            + create(AppraisalEntityId id, String name, Contact contact,\nList<PublicationTypeId> pubTypes, List<GenreId> genres): AppraisalEntity
+        }
+        class AppraisalEntity {
+            - apEnId: AppraisalEntityId
+            - name: String
+            - contact: Contact
+            - publicationTypeIds: List<PublicationTypeId>
+            - genreIds: List<GenreId>
+        }
+    }
+    package "valueobjects" {
+        class Contact {
+            - phoneNum: String
+            - extension: String
+            - email: Email
+            - location: Address
+        }
+        class Email {
+            - userName: String
+            - domain: String
+        }
+        class Address {
+            - street: String
+            - number: String
+            - zipCode: String
+            - cityID: CityId
+        }
+        class CityId {
+            - cityID: String
+        }
+        class AppraisalEntityId {
+            - apId: String
+        }
+        class GenreId {
+            - genreID: String
+        }
+        class PublicationTypeId {
+            - pbTypeId: String
+        }
+    }
+}
+
+' --- Controllers ---
+AppraisalEntityRESTController ..> AppraisalEntityMapper : "uses"
+AppraisalEntityRESTController --> AppraisalEntityService : "uses"
+AppraisalEntityRESTController --> AppraisalEntityLinkProvider : "uses"
+
+' --- Mapper ---
+AppraisalEntityMapper ..> ResponseAppraisalEntityDTO : "creates"
+AppraisalEntityMapper ..> RequestAppraisalEntityDTO : "reads"
+AppraisalEntityMapper ..> Contact : "creates"
+
+' --- Application ---
+AppraisalEntityService --> IUserRepository : "uses"
+AppraisalEntityService --> AppraisalEntityAuthorizationPolicy : "uses"
+AppraisalEntityService --> AppraisalEntityFactory : "uses"
+AppraisalEntityService --> IAppraisalEntityRepository : "uses"
+AppraisalEntityAuthorizationPolicy ..> User : "checks"
+
+' --- User persistence ---
+UserRepositoryJPAImpl ..|> IUserRepository : "implements"
+UserRepositoryJPAImpl ..> IUserRepositoryJPA : "uses"
+UserRepositoryJPAImpl ..> UserAssembler : "uses"
+UserAssembler --> UserFactory : "uses"
+UserAssembler ..> UserDM : "receives"
+UserFactory ..> User : "creates"
+
+' --- AppraisalEntity persistence ---
+AppraisalEntityRepositoryJPAImpl ..|> IAppraisalEntityRepository : "implements"
+AppraisalEntityRepositoryJPAImpl ..> IAppraisalEntityRepositoryJPA : "uses"
+AppraisalEntityRepositoryJPAImpl ..> AppraisalEntityAssembler : "uses"
+AppraisalEntityAssembler --> AppraisalEntityFactory : "uses"
+AppraisalEntityAssembler ..> AppraisalEntityDM : "receives"
+AppraisalEntityFactory ..> AppraisalEntity : "creates"
+
+' --- Aggregate composition ---
+AppraisalEntity "1" *-- "1" AppraisalEntityId : "has"
+AppraisalEntity "1" *-- "1" Contact : "has"
+AppraisalEntity "1" *-- "*" PublicationTypeId : "has"
+AppraisalEntity "1" *-- "*" GenreId : "has"
+Contact "1" *-- "1" Email : "has"
+Contact "1" *-- "1" Address : "has"
+Address "1" *-- "1" CityId : "has"
+
+@enduml

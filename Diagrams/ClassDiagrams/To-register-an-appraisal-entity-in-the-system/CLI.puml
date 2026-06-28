@@ -1,0 +1,186 @@
+@startuml
+title Register Appraisal Entity — Class Diagram (CLI)
+skinparam linetype ortho
+
+' ─────────────────────────────────────────
+'  Presentation layer
+' ─────────────────────────────────────────
+class AppraisalEntityCLIController {
+    + registerAppraisalEntity(name: String, contact: Contact, publicationTypes: List<PublicationTypeId>, genres: List<GenreId>, userId: UserId): AppraisalEntity
+}
+
+' ─────────────────────────────────────────
+'  Application layer
+' ─────────────────────────────────────────
+class AppraisalEntityService {
+    + createAndSave(name: String, contact: Contact, publicationTypes: List<PublicationTypeId>, genres: List<GenreId>, userId: UserId): AppraisalEntity
+    + update(id: AppraisalEntityId, name: String, contact: Contact, publicationTypes: List<PublicationTypeId>, genres: List<GenreId>, userId: UserId): AppraisalEntity
+    + findById(id: AppraisalEntityId): AppraisalEntity
+    + findAll(): List<AppraisalEntity>
+    + existsById(id: AppraisalEntityId): boolean
+    + canCreateAppraisalEntity(userId: UserId): boolean
+}
+
+class AppraisalEntityAuthorizationPolicy {
+    + canRegisterAppraisalEntity(user: User): boolean
+}
+
+interface IUserRepository {
+    + findByID(userId: UserId): Optional<User>
+}
+
+class User {
+    + id(): UserId
+}
+
+' ─────────────────────────────────────────
+'  Domain — Aggregate root
+' ─────────────────────────────────────────
+class AppraisalEntityFactory <<factory>> {
+    + create(name: String, contact: Contact, publicationTypes: List<PublicationTypeId>, genres: List<GenreId>): AppraisalEntity
+    + create(id: AppraisalEntityId, name: String, contact: Contact, publicationTypes: List<PublicationTypeId>, genres: List<GenreId>): AppraisalEntity
+}
+
+class AppraisalEntity {
+    + id(): AppraisalEntityId
+    + getName(): String
+    + getContact(): Contact
+    + getPublicationTypeIds(): List<PublicationTypeId>
+    + getGenreIds(): List<GenreId>
+    + update(name: String, contact: Contact, publicationTypes: List<PublicationTypeId>, genres: List<GenreId>): AppraisalEntity
+    + sameAs(obj: Object): boolean
+}
+
+' ─────────────────────────────────────────
+'  Domain — Value Objects
+' ─────────────────────────────────────────
+class Contact <<value object>> {
+    + getPhoneNum(): String
+    + getExtension(): String
+    + getEmail(): Email
+    + getAddress(): Address
+    + getFullPhone(): String
+    + getFullContactInfo(): String
+}
+
+class Email <<value object>> {
+    + getEmail(): String
+    + getUserName(): String
+    + getDomain(): String
+}
+
+class Address <<value object>> {
+    + getStreet(): String
+    + getNumber(): String
+    + getZipCode(): String
+    + getCityID(): CityId
+}
+
+class CityId <<value object>> {
+    + getCityID(): String
+}
+
+class AppraisalEntityId <<value object>> {
+    + getId(): String
+}
+
+class GenreId <<value object>> {
+    + getID(): String
+}
+
+class PublicationTypeId <<value object>> {
+    + getId(): String
+}
+
+' ─────────────────────────────────────────
+'  Repository
+' ─────────────────────────────────────────
+interface IAppraisalEntityRepository {
+    + save(entity: AppraisalEntity): AppraisalEntity
+    + findById(id: AppraisalEntityId): Optional<AppraisalEntity>
+    + findAll(): List<AppraisalEntity>
+    + existsById(id: AppraisalEntityId): boolean
+}
+
+class AppraisalEntityRepositoryJPAImpl {
+}
+
+class AppraisalEntityRepositoryMem {
+}
+
+' ─────────────────────────────────────────
+'  Persistence / Assembler
+' ─────────────────────────────────────────
+interface IAppraisalEntityRepositoryJPA {
+    + save(dm: AppraisalEntityDM): AppraisalEntityDM
+    + findById(id: AppraisalEntityId): Optional<AppraisalEntityDM>
+    + findAll(): List<AppraisalEntityDM>
+}
+
+class AppraisalEntityDM {
+    + getId(): AppraisalEntityId
+    + getName(): String
+    + getContact(): Contact
+    + getPublicationTypeIds(): List<PublicationTypeId>
+    + getGenreIds(): List<GenreId>
+}
+
+class AppraisalEntityAssembler {
+    + toDomain(dm: AppraisalEntityDM): AppraisalEntity
+    + toDM(domain: AppraisalEntity): AppraisalEntityDM
+}
+
+rectangle Database {
+}
+
+' ─────────────────────────────────────────
+'  Relationships — Presentation
+' ─────────────────────────────────────────
+AppraisalEntityCLIController "1" ..> "1" AppraisalEntityService : uses
+
+' ─────────────────────────────────────────
+'  Relationships — Application
+' ─────────────────────────────────────────
+AppraisalEntityService "1" ..> "1" IAppraisalEntityRepository : uses
+AppraisalEntityService "1" ..> "1" AppraisalEntityFactory : uses
+AppraisalEntityService "1" ..> "1" AppraisalEntityAuthorizationPolicy : uses
+AppraisalEntityService "1" ..> "1" IUserRepository : uses
+
+AppraisalEntityAuthorizationPolicy "1" ..> "1" User : checks
+
+IUserRepository "1" ..> "1" User : returns
+
+' ─────────────────────────────────────────
+'  Relationships — Domain
+' ─────────────────────────────────────────
+AppraisalEntityFactory "1" ..> "1" AppraisalEntity : creates
+
+AppraisalEntity "1" *-- "1" AppraisalEntityId : has
+AppraisalEntity "1" *-- "1" Contact : has
+AppraisalEntity "1" *-- "*" PublicationTypeId : has
+AppraisalEntity "1" *-- "*" GenreId : has
+
+Contact "1" *-- "1" Email : has
+Contact "1" *-- "1" Address : has
+Address "1" *-- "1" CityId : has
+
+' ─────────────────────────────────────────
+'  Relationships — Repository
+' ─────────────────────────────────────────
+AppraisalEntityRepositoryJPAImpl "1" ..|> "1" IAppraisalEntityRepository : implements
+AppraisalEntityRepositoryJPAImpl "1" ..> "1" IAppraisalEntityRepositoryJPA : uses
+AppraisalEntityRepositoryJPAImpl "1" ..> "1" AppraisalEntityAssembler : uses
+
+AppraisalEntityRepositoryMem "1" ..|> "1" IAppraisalEntityRepository : implements
+AppraisalEntityRepositoryMem "1" *-- "*" AppraisalEntity : holds
+
+' ─────────────────────────────────────────
+'  Relationships — Persistence / Assembler
+' ─────────────────────────────────────────
+IAppraisalEntityRepositoryJPA "1" ..> "*" AppraisalEntityDM : returns
+IAppraisalEntityRepositoryJPA "1" ..> "1" Database : queries
+
+AppraisalEntityAssembler "1" ..> "1" AppraisalEntityDM : reads
+AppraisalEntityAssembler "1" ..> "1" AppraisalEntityFactory : uses
+
+@enduml
