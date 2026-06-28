@@ -1,0 +1,113 @@
+@startuml
+autonumber
+hide footbox
+title To register an author in the system (main diagram)
+
+participant ":Router" as Router
+participant ":AuthorRESTController" as Controller
+participant ":AuthorMapper" as Mapper
+participant ":AuthorService" as Service
+participant ":IUserRepository" as UserRepo
+participant ":AuthorAuthorizationPolicy" as Policy
+participant ":AuthorFactory" as Factory
+participant "author\n:Author" as Author
+participant ":IAuthorRepository" as AuthorRepo
+
+' ==========================================
+' 1 — OPTIONS
+' ==========================================
+
+[o-> Router : OPTIONS /authors?userId={userId}
+activate Router
+Router -> Controller : optionsRoot(userId)
+activate Controller
+Controller -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Controller : userId
+deactivate Mapper
+Controller -> Service : canCreateAuthor(userId)
+activate Service
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = {userId}
+UserRepo <--o] : data
+UserRepo --> Service : user
+deactivate UserRepo
+Service -> Policy : canCreateAuthor(user)
+activate Policy
+Policy --> Service : true
+deactivate Policy
+Service --> Controller : true
+deactivate Service
+Controller --> Router : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate Controller
+[o<-- Router : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate Router
+
+' ==========================================
+' 2 — POST
+' ==========================================
+
+[o-> Router : POST /authors?userId={userId}\nbody: {name, countryId, dateOfBirth, biography}
+activate Router
+Router -> Controller : createAuthor(dto, userId)
+activate Controller
+Controller -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Controller : userId
+deactivate Mapper
+Controller -> Mapper : toCountryId(dto)
+activate Mapper
+Mapper --> Controller : countryId
+deactivate Mapper
+Controller -> Service : createAndSave(name, countryId, dateOfBirth, biography, userId)
+activate Service
+Service -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo ->o] : SELECT * FROM users WHERE id = {userId}
+UserRepo <--o] : data
+UserRepo --> Service : user
+deactivate UserRepo
+
+alt user not found
+    Service --> Controller : IllegalArgumentException
+    Controller --> Router : 404 Not Found
+end
+
+Service -> Policy : canCreateAuthor(user)
+activate Policy
+Policy --> Service : true
+deactivate Policy
+
+alt not authorized
+    Service --> Controller : AccessDeniedException
+    Controller --> Router : 403 Forbidden
+end
+
+Service -> Factory : create(name, countryId, dateOfBirth, biography)
+activate Factory
+Factory -->> Author ** : <<create>>
+Factory --> Service : author
+deactivate Factory
+
+Service -> AuthorRepo : save(author)
+activate AuthorRepo
+AuthorRepo ->o] : persist(author)
+AuthorRepo <--o] : persistedAuthor
+AuthorRepo --> Service : author
+deactivate AuthorRepo
+
+Service --> Controller : author
+deactivate Service
+
+Controller -> Mapper : toDTO(author, country)
+activate Mapper
+Mapper --> Controller : authorDTO
+deactivate Mapper
+
+Controller --> Router : 201 Created\nbody: authorDTO
+deactivate Controller
+[o<-- Router : 201 Created\nbody: authorDTO
+deactivate Router
+
+@enduml

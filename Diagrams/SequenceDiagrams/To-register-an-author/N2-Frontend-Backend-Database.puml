@@ -1,0 +1,41 @@
+@startuml
+autonumber
+hide footbox
+title To register an author in the system
+
+actor Administrator
+participant "Frontend" as FE
+participant "Backend" as BE
+database "Database" as db
+
+Administrator -> FE : I want to register a new author
+activate FE
+
+FE -> BE : OPTIONS /authors?userId={userId}
+activate BE
+BE --> FE : 200 OK\nAllow: GET, POST, OPTIONS
+deactivate BE
+
+FE --> Administrator : Please provide name, country,\ndate of birth and biography
+deactivate FE
+
+Administrator -> FE : name, country, dateOfBirth, biography
+activate FE
+
+FE -> BE : POST /authors?userId={userId}\nbody: {name, countryId, dateOfBirth, biography}
+activate BE
+BE -> db : SELECT * FROM users WHERE id = ?
+activate db
+db --> BE : data
+deactivate db
+BE -> db : INSERT INTO authors ...
+activate db
+db --> BE : data
+deactivate db
+BE --> FE : 201 Created\nbody: authorDTO
+deactivate BE
+
+FE --> Administrator : Author registered successfully!
+deactivate FE
+
+@enduml

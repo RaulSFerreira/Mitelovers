@@ -1,0 +1,19 @@
+@startuml
+
+autonumber
+hide footbox
+title To register an author in the system
+
+actor "Administrator" as Administrator
+participant ":System" as System
+
+Administrator -> System : I want to register a new author in the system!
+activate System
+System --> Administrator : What are the author's details?
+deactivate System
+Administrator -> System : Here are the name, country, date of birth and biography!
+activate System
+System --> Administrator : Author registered successfully!
+deactivate System
+
+@enduml

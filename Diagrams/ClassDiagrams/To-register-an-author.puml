@@ -1,85 +1,154 @@
 @startuml
-title To Register an Author
+title To register an author in the system (REST)
 
-' ── UI Layer ───────────────────────────────────────────────
-class UI {
+skinparam linetype ortho
+
+package "infrastructure / persistence" {
+    package "author" {
+        interface IAuthorRepositoryJPA {
+            + save(authorDM: AuthorDM): AuthorDM
+            + existsById(id: AuthorId): boolean
+        }
+        class AuthorDM {
+            - id: AuthorId
+            - name: String
+            - countryId: CountryId
+            - dateOfBirth: LocalDate
+            - biography: String
+        }
+    }
+    package "user" {
+        interface IUserRepositoryJPA {
+            + findById(userId: String): Optional<UserDM>
+        }
+        class UserDM {
+            - userId: String
+            - name: String
+            - email: String
+            - roles: List<String>
+        }
+    }
 }
 
-' ── Controller Layer ───────────────────────────────────────
-class ToRegisterAuthorCtrl {
-  + register(name: String, countryId: CountryId, dateOfBirth: LocalDate, biography: String): Author
+package "adapters" {
+    package "controller" {
+        class AuthorRESTController {
+            + createAuthor(dto: CreateAuthorDTO, userId: String): ResponseEntity
+            + optionsRoot(userId: String): ResponseEntity
+            + optionsById(authorId: String): ResponseEntity
+            + findAll(): ResponseEntity
+            + findById(authorId: String): ResponseEntity
+        }
+    }
+    package "mapper" {
+        class AuthorMapper {
+            + toUserId(userId: String): UserId
+            + toCountryId(dto: CreateAuthorDTO): CountryId
+            + toDTO(author: Author, country: Country): AuthorDTO
+        }
+    }
+    package "dto" {
+        class AuthorDTO {
+            - authorId: String
+            - name: String
+            - country: String
+            - dateOfBirth: String
+            - biography: String
+        }
+    }
+    package "linkprovider" {
+        class AuthorLinkProvider {
+            + getPublicLinks(): List<Link>
+            + getPrivateLinks(userId: UserId): List<Link>
+        }
+    }
+    package "author" {
+        class AuthorRepositoryJPAImpl {
+            + save(author: Author): Author
+        }
+        class AuthorAssembler {
+            + toDM(author: Author): AuthorDM
+            + toDomain(authorDM: AuthorDM): Author
+        }
+    }
+    package "user" {
+        class UserRepositoryJPAImpl {
+            + findByID(userId: UserId): Optional<User>
+        }
+        class UserAssembler {
+            + toDomain(userDM: UserDM): User
+        }
+    }
 }
 
-' ── Application Layer ──────────────────────────────────────
-class AuthorService {
-  + createAndSave(name: String, countryId: CountryId, dateOfBirth: LocalDate, biography: String): Author
+package "application" {
+    class AuthorService {
+        + createAndSave(name: String, countryId: CountryId,\ndateOfBirth: LocalDate, biography: String, userId: UserId): Author
+        + canCreateAuthor(userId: UserId): boolean
+        + findAll(): List<Author>
+        + findById(authorId: AuthorId): Author
+    }
+    class AuthorAuthorizationPolicy {
+        + canCreateAuthor(user: User): boolean
+    }
 }
 
-' ── Domain Layer ───────────────────────────────────────────
-interface IAuthorRepository {
-  + save(author: Author): Author
-  + existsById(authorId: AuthorId): boolean
+package "domain" {
+    package "author" {
+        interface IAuthorRepository {
+            + save(author: Author): Author
+        }
+        class AuthorFactory {
+            + create(name: String, countryId: CountryId,\ndateOfBirth: LocalDate, biography: String): Author
+            + create(id: AuthorId, name: String, countryId: CountryId,\ndateOfBirth: LocalDate, biography: String): Author
+        }
+        class Author {
+            - _id: AuthorId
+            - _name: String
+            - _countryId: CountryId
+            - _dateOfBirth: LocalDate
+            - _biography: String
+        }
+    }
+    package "user" {
+        interface IUserRepository {
+            + findByID(userId: UserId): Optional<User>
+        }
+        class User {
+            - userId: UserId
+            - name: String
+            - email: String
+            - roles: List<UserRole>
+        }
+    }
 }
 
-class AuthorFactory {
-  + create(name: String, countryId: CountryId, dateOfBirth: LocalDate, biography: String): Author
-  + create(id: AuthorId, name: String, countryId: CountryId, dateOfBirth: LocalDate, biography: String): Author
-}
+' --- Controllers ---
+AuthorRESTController ..> AuthorMapper : "uses"
+AuthorRESTController --> AuthorService : "uses"
+AuthorRESTController --> AuthorLinkProvider : "uses"
 
-class Author {
-  - id: AuthorId
-  - name: String
-  - countryId: CountryId
-  - dateOfBirth: LocalDate
-  - biography: String
-}
+' --- Mapper ---
+AuthorMapper ..> AuthorDTO : "creates"
 
-' ── Infrastructure Layer ───────────────────────────────────
-class AuthorRepositoryJPAImpl {
-  + save(author: Author): Author
-  + existsById(authorId: AuthorId): boolean
-}
+' --- Application ---
+AuthorService --> IUserRepository : "uses"
+AuthorService --> AuthorAuthorizationPolicy : "uses"
+AuthorService --> AuthorFactory : "uses"
+AuthorService --> IAuthorRepository : "uses"
 
-class AutomaticGeneratedAuthorJPAImpl {
-}
+' --- Author persistence ---
+AuthorRepositoryJPAImpl ..|> IAuthorRepository : "implements"
+AuthorRepositoryJPAImpl ..> IAuthorRepositoryJPA : "uses"
+AuthorRepositoryJPAImpl ..> AuthorAssembler : "uses"
+AuthorAssembler --> AuthorFactory : "uses"
+AuthorAssembler ..> AuthorDM : "receives"
+AuthorFactory ..> Author : "creates"
 
-interface IAuthorRepositoryJPA {
-  + existsById(authorId: AuthorId): boolean
-}
-
-class AuthorAssembler {
-  + toDM(author: Author): AuthorDM
-  + toDomain(authorDM: AuthorDM): Author
-}
-
-class AuthorDM {
-  - id: AuthorId
-  - name: String
-  - countryId: CountryId
-  - dateOfBirth: LocalDate
-  - biography: String
-}
-
-Rectangle Database {
-}
-
-' ── Relationships ──────────────────────────────────────────
-UI "1" ..> "1" ToRegisterAuthorCtrl : uses
-ToRegisterAuthorCtrl "1" ..> "1" AuthorService : uses
-
-AuthorService "1" ..> "1" AuthorFactory : uses
-AuthorService "1" ..> "1" IAuthorRepository : uses
-
-IAuthorRepository <|.. AuthorRepositoryJPAImpl : implements
-AuthorRepositoryJPAImpl "1" ..> "1" IAuthorRepositoryJPA : uses
-AuthorRepositoryJPAImpl "1" ..> "1" AuthorAssembler : uses
-
-IAuthorRepositoryJPA <|.. AutomaticGeneratedAuthorJPAImpl : implements
-AutomaticGeneratedAuthorJPAImpl "1 1" ..> "1" Database : queries
-
-AuthorAssembler "1" ..> "1" AuthorDM : creates
-AuthorAssembler "1" ..> "1" AuthorFactory : uses
-
-AuthorFactory "1" ..> "*" Author : creates
+' --- User persistence ---
+UserRepositoryJPAImpl ..|> IUserRepository : "implements"
+UserRepositoryJPAImpl ..> IUserRepositoryJPA : "uses"
+UserRepositoryJPAImpl ..> UserAssembler : "uses"
+UserAssembler ..> UserDM : "receives"
 
 @enduml
