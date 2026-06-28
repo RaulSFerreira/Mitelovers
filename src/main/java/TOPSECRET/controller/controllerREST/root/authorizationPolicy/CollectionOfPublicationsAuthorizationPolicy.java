@@ -2,6 +2,7 @@ package TOPSECRET.controller.controllerREST.root.authorizationPolicy;
 
 import TOPSECRET.domain.Enum.UserRole;
 import TOPSECRET.domain.User.User;
+import TOPSECRET.domain.ValueObjects.UserId;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,7 +21,7 @@ public class CollectionOfPublicationsAuthorizationPolicy {
      *
      * @param user the user requesting the operation; must not be {@code null}
      * @return {@code true} if the user holds the {@link UserRole#NORMAL_USER} role,
-     *         {@code false} otherwise
+     * {@code false} otherwise
      * @throws NullPointerException if {@code user} is {@code null}
      */
     public boolean canCreateCollectionOfPublications(User user) {
@@ -32,7 +33,7 @@ public class CollectionOfPublicationsAuthorizationPolicy {
      *
      * @param user the user requesting the operation; must not be {@code null}
      * @return {@code true} if the user holds the {@link UserRole#NORMAL_USER} role,
-     *         {@code false} otherwise
+     * {@code false} otherwise
      * @throws NullPointerException if {@code user} is {@code null}
      */
     public boolean canShareCollectionOfPublications(User user) {
@@ -45,7 +46,7 @@ public class CollectionOfPublicationsAuthorizationPolicy {
      *
      * @param user the user requesting the operation; must not be {@code null}
      * @return {@code true} if the user holds the {@link UserRole#NORMAL_USER} role,
-     *         {@code false} otherwise
+     * {@code false} otherwise
      * @throws NullPointerException if {@code user} is {@code null}
      */
     public boolean canMakeCollectionPublicUntil(User user) {
@@ -57,7 +58,7 @@ public class CollectionOfPublicationsAuthorizationPolicy {
      *
      * @param user the user requesting the operation; must not be {@code null}
      * @return {@code true} if the user holds the {@link UserRole#ADMIN} role,
-     *         {@code false} otherwise
+     * {@code false} otherwise
      * @throws NullPointerException if {@code user} is {@code null}
      */
     public boolean canViewAllCollections(User user) {
@@ -69,10 +70,29 @@ public class CollectionOfPublicationsAuthorizationPolicy {
      *
      * @param user the user requesting the operation; must not be {@code null}
      * @return {@code true} if the user holds the {@link UserRole#NORMAL_USER} role,
-     *         {@code false} otherwise
+     * {@code false} otherwise
      * @throws NullPointerException if {@code user} is {@code null}
      */
     public boolean canViewOwnCollections(User user) {
         return user.getUserRoles().contains(UserRole.NORMAL_USER);
+    }
+
+    /**
+     * Determines whether the requesting user is authorized to access a specific
+     * collection of publications.
+     *
+     * <p>Access is granted if the requesting user is the owner of the collection
+     * or holds the {@link UserRole#ADMIN} role.</p>
+     *
+     * @param requestingUser the user attempting the operation; must not be {@code null}
+     * @param ownerId        the identifier of the collection owner; must not be {@code null}
+     * @return {@code true} if the requesting user is the owner or has the {@code ADMIN} role,
+     * {@code false} otherwise
+     * @throws NullPointerException if {@code requestingUser} or {@code ownerId} is {@code null}
+     */
+    public boolean canAccessCollection(User requestingUser, UserId ownerId) {
+        boolean isOwner = requestingUser.id().equals(ownerId);
+        boolean isAdmin = requestingUser.getUserRoles().contains(UserRole.ADMIN);
+        return isOwner || isAdmin;
     }
 }

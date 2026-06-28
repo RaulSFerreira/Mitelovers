@@ -318,30 +318,91 @@ public class CollectionOfPublicationsService {
     /**
      * Retrieves a {@link CollectionOfPublications} by its unique identifier.
      *
-     * <p>This method delegates directly to the repository and returns the
-     * persisted collection without applying any business filters.</p>
+     * <p>Access is granted only to the owner of the collection or to an administrator.
+     * The collection is first retrieved, then the requesting user's authorization is
+     * validated against the collection's owner before returning the result.</p>
+     *
+     * @param collectionId     the identifier of the collection to retrieve; must not be {@code null}
+     * @param requestingUserId the identifier of the user requesting the operation; must not be {@code null}
+     * @return the {@link CollectionOfPublications} matching the given identifier
+     * @throws NullPointerException      if {@code collectionId} or {@code requestingUserId} is {@code null}
+     * @throws InstanceNotFoundException if no collection exists with the given identifier,
+     *                                   or if the requesting user does not exist
+     * @throws AccessDeniedException     if the requesting user is neither the owner nor an administrator
+     */
+    public CollectionOfPublications findById(CollectionOfPublicationsId collectionId, UserId requestingUserId)
+            throws InstanceNotFoundException, AccessDeniedException {
+
+        Objects.requireNonNull(collectionId, "collectionId cannot be null");
+        Objects.requireNonNull(requestingUserId, "requestingUserId cannot be null");
+
+        CollectionOfPublications collection = getCollection(collectionId);
+
+        User user = getUser(requestingUserId);
+
+        if (!policy.canAccessCollection(user, collection.getOwnerId())) {
+            throw new AccessDeniedException("You do not have permission to access this collection");
+        }
+
+        return collection;
+    }
+
+    /**
+     * Retrieves a {@link CollectionOfPublications} by its unique identifier,
+     * only if it is currently public.
+     *
+     * <p>This method is intended for unauthenticated or public-facing access.
+     * If the collection exists but is not currently public, it is treated as
+     * not found to avoid leaking private data.</p>
      *
      * @param collectionId the identifier of the collection to retrieve; must not be {@code null}
      * @return the {@link CollectionOfPublications} matching the given identifier
-     * @throws InstanceNotFoundException if no collection is found with the given identifier
+     * @throws NullPointerException      if {@code collectionId} is {@code null}
+     * @throws InstanceNotFoundException if no collection exists with the given identifier,
+     *                                   or if the collection is not currently public
      */
-    public CollectionOfPublications findById(CollectionOfPublicationsId collectionId)
+    public CollectionOfPublications findPublicById(CollectionOfPublicationsId collectionId)
             throws InstanceNotFoundException {
-        return getCollection(collectionId);
+
+        Objects.requireNonNull(collectionId, "collectionId cannot be null");
+
+        CollectionOfPublications collection = getCollection(collectionId);
+
+        if (!collection.isCurrentlyPublic()) {
+            throw new InstanceNotFoundException("Collection is not public: " + collectionId);
+        }
+
+        return collection;
     }
 
     /**
      * Retrieves all {@link CollectionOfPublications} instances that belong to a given user.
      *
-     * @param ownerId the identifier of the user whose collections are to be retrieved;
-     *                must not be {@code null}
+     * <p>Access is granted only to the owner or to an administrator.
+     * The requesting user's authorization is validated against the target owner
+     * before returning the result.</p>
+     *
+     * @param ownerId          the identifier of the user whose collections are to be retrieved;
+     *                         must not be {@code null}
+     * @param requestingUserId the identifier of the user requesting the operation;
+     *                         must not be {@code null}
      * @return a list of {@link CollectionOfPublications} owned by the given user;
      * may be empty if the user has no collections
-     * @throws NullPointerException if {@code ownerId} is {@code null}
+     * @throws NullPointerException      if {@code ownerId} or {@code requestingUserId} is {@code null}
+     * @throws InstanceNotFoundException if the requesting user does not exist
+     * @throws AccessDeniedException     if the requesting user is neither the owner nor an administrator
      */
-    public List<CollectionOfPublications> findAllByOwnerId(UserId ownerId) {
+    public List<CollectionOfPublications> findAllByOwnerId(UserId ownerId, UserId requestingUserId)
+            throws InstanceNotFoundException, AccessDeniedException {
 
         Objects.requireNonNull(ownerId, "ownerId cannot be null");
+        Objects.requireNonNull(requestingUserId, "requestingUserId cannot be null");
+
+        User user = getUser(requestingUserId);
+
+        if (!policy.canAccessCollection(user, ownerId)) {
+            throw new AccessDeniedException("You do not have permission to access these collections");
+        }
 
         return collectionOfPublicationsRepository.findAllByOwnerId(ownerId);
     }
@@ -415,6 +476,75 @@ public class CollectionOfPublicationsService {
         }
 
         return collectionOfPublicationsRepository.findAll();
+    }
+
+    /**
+     * Determines whether the given user is allowed to create a collection of publications.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to create a collection, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canCreateCollection(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canCreateCollectionOfPublications(user);
+    }
+
+    /**
+     * Determines whether the given user is allowed to share or modify the visibility
+     * of a collection of publications.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to share a collection, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canShareCollection(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canShareCollectionOfPublications(user);
+    }
+
+    /**
+     * Determines whether the given user is allowed to make a collection of publications
+     * public until a specified date.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to perform this operation, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canMakeCollectionPublicUntil(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canMakeCollectionPublicUntil(user);
+    }
+
+    /**
+     * Determines whether the given user is allowed to view all collections of publications.
+     *
+     * @param userId the identifier of the user to check; must correspond to an existing user
+     * @return {@code true} if the user is authorized to view all collections, {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code userId}
+     */
+    public boolean canViewAllCollections(UserId userId) throws UsernameNotFoundException {
+        User user = getUser(userId);
+        return policy.canViewAllCollections(user);
+    }
+
+    /**
+     * Determines whether the requesting user is authorized to access the collection
+     * of publications belonging to the specified owner.
+     *
+     * <p>Access is granted if the requesting user is the owner or holds the
+     * {@code ADMIN} role.</p>
+     *
+     * @param requestingUserId the identifier of the user whose permissions are being checked;
+     *                         must not be {@code null}
+     * @param ownerId          the identifier of the collection owner; must not be {@code null}
+     * @return {@code true} if the requesting user is the owner or has the {@code ADMIN} role,
+     * {@code false} otherwise
+     * @throws UsernameNotFoundException if no user exists with the given {@code requestingUserId}
+     */
+    public boolean canGet(UserId requestingUserId, UserId ownerId) {
+        User user = getUser(requestingUserId);
+        return policy.canAccessCollection(user, ownerId);
     }
 
     /**
