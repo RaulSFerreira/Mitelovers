@@ -1,0 +1,86 @@
+@startuml
+autonumber
+hide footbox
+title Map Input Strings To VOs
+
+participant ":AppraisalEntity\nRESTController" as Controller
+participant ":AppraisalEntity\nMapper" as AppraisalMapper
+participant "dto:\nRequestAppraisalEntityDTO" as ApRequest
+participant "email:\nEmail" as Email
+participant "cityId:\nCityId" as CityId
+participant "address:\nAddress" as Address
+participant "contact:\nContact" as Contact
+participant ":UserMapper" as UserMapper
+
+ref over Controller
+    [[1.MainDiagram.puml Back to main diagram]]
+end ref
+
+Controller -> AppraisalMapper : toContact(dto)
+activate Controller
+activate AppraisalMapper
+
+AppraisalMapper -> AppraisalMapper : toEmail(dto)
+activate AppraisalMapper
+AppraisalMapper -> ApRequest : email()
+activate ApRequest
+ApRequest --> AppraisalMapper : email
+deactivate ApRequest
+AppraisalMapper -->> Email ** : <<create>>
+AppraisalMapper --> AppraisalMapper : email
+deactivate AppraisalMapper
+
+AppraisalMapper -> AppraisalMapper : toAddress(dto)
+activate AppraisalMapper
+AppraisalMapper -> ApRequest : cityId()
+activate ApRequest
+ApRequest --> AppraisalMapper : cityId
+deactivate ApRequest
+AppraisalMapper -->> CityId ** : <<create>>
+AppraisalMapper -> ApRequest : street(), number(), zipCode()
+activate ApRequest
+ApRequest --> AppraisalMapper : street, number, zipCode
+deactivate ApRequest
+AppraisalMapper -->> Address ** : <<create>>
+AppraisalMapper --> AppraisalMapper : address
+deactivate AppraisalMapper
+
+AppraisalMapper -> ApRequest : phoneNumber(), extension()
+activate ApRequest
+ApRequest --> AppraisalMapper : phoneNumber, extension
+deactivate ApRequest
+AppraisalMapper -->> Contact ** : <<create>>
+AppraisalMapper --> Controller : contact
+deactivate AppraisalMapper
+
+Controller -> AppraisalMapper : toPubTypeIds(dto)
+activate AppraisalMapper
+AppraisalMapper -> ApRequest : publicationTypeIds()
+activate ApRequest
+ApRequest --> AppraisalMapper : publicationTypeIds
+deactivate ApRequest
+loop for each id in publicationTypeIds
+    AppraisalMapper -> AppraisalMapper : new PublicationTypeId(id)
+end loop
+AppraisalMapper --> Controller : pubTypeIds
+deactivate AppraisalMapper
+
+Controller -> AppraisalMapper : toGenreIds(dto)
+activate AppraisalMapper
+AppraisalMapper -> ApRequest : genreIds()
+activate ApRequest
+ApRequest --> AppraisalMapper : genreIds
+deactivate ApRequest
+loop for each id in genreIds
+    AppraisalMapper -> AppraisalMapper : new GenreId(id)
+end loop
+AppraisalMapper --> Controller : genreIds
+deactivate AppraisalMapper
+
+Controller -> UserMapper : toUserId(userId)
+activate UserMapper
+UserMapper --> Controller : id
+deactivate UserMapper
+deactivate Controller
+
+@enduml

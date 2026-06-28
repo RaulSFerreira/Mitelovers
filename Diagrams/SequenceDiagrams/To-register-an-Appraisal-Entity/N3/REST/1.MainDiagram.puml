@@ -1,0 +1,174 @@
+@startuml
+autonumber
+hide footbox
+title Register Appraisal Entity (main diagram)
+
+participant ":Router" as Router
+participant ":Genre\nRESTController" as GenreCtrl
+participant ":PublicationType\nRESTController" as PubTypeCtrl
+participant ":AppraisalEntity\nRESTController" as Controller
+participant ":AppraisalEntity\nMapper" as AppraisalMapper
+participant ":AppraisalEntity\nLinkProvider" as AppraisalLink
+participant ":AppraisalEntity\nService" as ApEnService
+participant ":IUserRepository" as UserRepo
+participant ":AppraisalEntityAuthorization\nPolicy" as ApEnPolicy
+participant ":AppraisalEntity\nFactory" as AFactory
+participant "apEn:\nAppraisalEntity" as apEn
+participant ":IAppraisalEntity\nRepository" as ARepo
+
+
+' ==========================================
+' 1 — OPTIONS / GET genres
+' ==========================================
+
+[o-> Router : OPTIONS /genres?userId={userId}
+activate Router
+Router -> GenreCtrl : optionsRoot(userId)
+activate GenreCtrl
+GenreCtrl --> Router : 200 OK\nAllow: GET, OPTIONS\n(or +POST if authorized)
+deactivate GenreCtrl
+[o<-- Router : 200 OK\nAllow: ...
+deactivate Router
+
+[o-> Router : GET /genres
+activate Router
+Router -> GenreCtrl : getGenres()
+activate GenreCtrl
+
+ref over GenreCtrl
+    [[2.GetGenres.puml Find All Genres]]
+end ref
+
+GenreCtrl --> Router : 200 OK\nbody: genreDTOS
+deactivate GenreCtrl
+[o<-- Router : 200 OK\nbody: genreDTOS
+deactivate Router
+
+' ==========================================
+' 2 — OPTIONS / GET publication types
+' ==========================================
+
+[o-> Router : OPTIONS /publication-types?userId={userId}
+activate Router
+Router -> PubTypeCtrl : optionsPublicationTypes(userId)
+activate PubTypeCtrl
+PubTypeCtrl --> Router : 200 OK\nAllow: GET, OPTIONS\n(or +POST if authorized)
+deactivate PubTypeCtrl
+[o<-- Router : 200 OK\nAllow: ...
+deactivate Router
+
+[o-> Router : GET /publication-types
+activate Router
+Router -> PubTypeCtrl : findAll()
+activate PubTypeCtrl
+
+ref over PubTypeCtrl
+    [[3.GetPublicationTypes.puml Find All Publication Types]]
+end ref
+
+PubTypeCtrl --> Router : 200 OK\nbody: publicationTypeDTOS
+deactivate PubTypeCtrl
+[o<-- Router : 200 OK\nbody: publicationTypeDTOS
+deactivate Router
+
+' ==========================================
+' 3 — OPTIONS / POST register appraisal entity
+' ==========================================
+
+[o-> Router : OPTIONS /appraisal-entities?userId={userId}
+activate Router
+Router -> Controller : optionsRoot(userId)
+activate Controller
+
+Controller -> ApEnService : canCreateAppraisalEntity(userId)
+activate ApEnService
+
+ApEnService -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo --> ApEnService : user
+deactivate UserRepo
+
+alt user not found
+    ApEnService --> Controller : NoSuchElementException
+    Controller --> Router : 404 \nNot Found
+end
+
+ApEnService -> ApEnPolicy : canCreateAppraisalEntity(user)
+activate ApEnPolicy
+ApEnPolicy --> ApEnService : boolean
+deactivate ApEnPolicy
+
+ApEnService --> Controller : boolean
+deactivate ApEnService
+
+alt user allowed to create
+    Controller --> Router : 200 OK\nAllow: POST, GET, OPTIONS
+else not allowed
+    Controller --> Router : 200 OK\nAllow: GET, OPTIONS
+end
+deactivate Controller
+[o<-- Router : 200 OK\nAllow: ...
+deactivate Router
+
+[o-> Router : POST /appraisal-entities?userId={userId}\nbody: {name, contact,\nselectedGenres, selectedPubTypes}
+activate Router
+Router -> Controller : registerAppraisalEntity(requestDTO, userId)
+activate Controller
+
+ref over Controller, AppraisalMapper
+    [[4.MapInputStringsToVOs.puml Map Input Strings To VOs]]
+end ref
+
+Controller -> ApEnService : createAndSave(name, contact,\npubTypeIds, genreIds, userId)
+activate ApEnService
+
+ApEnService -> UserRepo : findByID(userId)
+activate UserRepo
+UserRepo --> ApEnService : user
+deactivate UserRepo
+
+alt user not found
+    ApEnService --> Controller : EntityNotFoundException
+    Controller --> Router : 404 \nNot Found
+end
+
+ApEnService -> ApEnPolicy : canCreateAppraisalEntity(user)
+activate ApEnPolicy
+ApEnPolicy --> ApEnService : boolean
+deactivate ApEnPolicy
+
+alt not allowed
+    ApEnService --> Controller : AccessDeniedException
+    Controller --> Router : 403 \nForbidden
+end
+
+ApEnService -> AFactory : create(name, contact,\npubTypeIds, genreIds)
+activate AFactory
+AFactory -->> apEn ** : <<create>>
+AFactory --> ApEnService : apEn
+deactivate AFactory
+
+ApEnService -> ARepo : save(apEn)
+activate ARepo
+ARepo ->o] : persist(apEn)
+ref over ARepo
+    [[../AppraisalEntityPersistenceJPA.puml Appraisal Entity Persistence JPA]] /
+    [[../AppraisalEntityPersistenceMem.puml Appraisal Entity Persistence In-Memory]]
+end ref
+ARepo <--o] : persistedApEn
+ARepo --> ApEnService : persistedApEn
+deactivate ARepo
+
+ApEnService --> Controller : persistedApEn
+deactivate ApEnService
+
+ref over Controller, AppraisalMapper, AppraisalLink
+    [[5.BuildAppraisalEntityDTOWithLinks.puml Build Appraisal Entity DTO With Links]]
+end ref
+
+Controller --> Router : 201 Created\nbody: appraisalEntityDTO
+deactivate Controller
+[o<-- Router : 201 Created\nbody: appraisalEntityDTO
+deactivate Router
+
+@enduml

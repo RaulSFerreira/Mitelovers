@@ -20,7 +20,7 @@ database "Database" as DB
 note over Ctrl #E3F2FD
 <b>Navigation</b>
 ---
-[[1_MainDiagram.puml Return to Main Diagram]]
+[[1.MainDiagram.puml Back to main diagram]]
 end note
 
 Ctrl -> GenreRepo : findAll()

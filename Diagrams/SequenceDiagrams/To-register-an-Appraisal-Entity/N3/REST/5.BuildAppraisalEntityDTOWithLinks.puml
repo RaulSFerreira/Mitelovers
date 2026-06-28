@@ -1,0 +1,31 @@
+@startuml
+autonumber
+hide footbox
+title Build Appraisal Entity DTO with HATEOAS Links
+
+participant ":AppraisalEntity\nRESTController" as Controller
+participant ":AppraisalEntity\nMapper" as AppraisalMapper
+participant "result:\nResponseAppraisalEntityDTO" as ApResponse
+participant ":AppraisalEntity\nLinkProvider" as AppraisalLink
+
+ref over Controller
+    [[../1.MainDiagram.puml Back to main diagram]]
+end ref
+
+Controller -> AppraisalMapper : toDTO(apEn)
+activate Controller
+activate AppraisalMapper
+AppraisalMapper -->> ApResponse ** : <<create>>
+AppraisalMapper --> Controller : result
+deactivate AppraisalMapper
+
+Controller -> AppraisalLink : getAdminLinks(id)
+activate AppraisalLink
+AppraisalLink --> Controller : links
+deactivate AppraisalLink
+
+Controller -> Controller : links.forEach(result::add)
+
+deactivate Controller
+
+@enduml

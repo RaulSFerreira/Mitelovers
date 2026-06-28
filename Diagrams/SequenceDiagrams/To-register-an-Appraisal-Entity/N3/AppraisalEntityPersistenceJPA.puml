@@ -1,0 +1,82 @@
+@startuml
+autonumber
+hide footbox
+title Appraisal Entity Persistence JPA
+
+participant ":AppraisalEntityService" as ApEnService
+participant ":AppraisalEntity\nFactory" as AFactory
+participant "apEn\n:AppraisalEntity" as AppraisalEntity
+participant ":IAppraisalEntity\nRepository" as ARepo
+participant ":Appraisal\nAssembler" as AAss
+participant "apEnDM\n:AppraisalEntityDM" as ADM
+participant ":IAppraisalEntity\nRepositoryJPA" as ARepoJpa
+participant "persistedApEnDM\n:AppraisalEntityDM" as persADM
+participant "apEnPersisted\n:AppraisalEntity" as persAppraisal
+
+database "Database" as db
+
+ref over ApEnService
+    [[REST/1.MainDiagram.puml Back to main diagram REST]]
+end ref
+
+ApEnService -> AFactory : create(name, contact,\ngenreIds, publicationTypeIds)
+activate ApEnService
+activate AFactory
+AFactory -->> AppraisalEntity ** : <<create>>
+AFactory --> ApEnService : apEn
+deactivate AFactory
+
+ApEnService -> ARepo : save(apEn)
+activate ARepo
+
+ARepo -> AAss : toDM(apEn)
+activate AAss
+AAss -->> ADM ** : <<create>>
+AAss --> ARepo : apEnDM
+deactivate AAss
+
+ARepo -> ARepoJpa : save(apEnDM)
+activate ARepoJpa
+ARepoJpa -> db : INSERT INTO appraisal_entity ...
+activate db
+db --> ARepoJpa : data
+deactivate db
+ARepoJpa -->> persADM ** : <<create>>
+ARepoJpa --> ARepo : persistedApEnDM
+deactivate ARepoJpa
+
+ARepo -> AAss : toDomain(persistedApEnDM)
+activate AAss
+AAss -> persADM : getId()
+activate persADM
+persADM --> AAss : id
+deactivate persADM
+AAss -> persADM : getName()
+activate persADM
+persADM --> AAss : name
+deactivate persADM
+AAss -> persADM : getContact()
+activate persADM
+persADM --> AAss : contact
+deactivate persADM
+AAss -> persADM : getGenres()
+activate persADM
+persADM --> AAss : genreIds
+deactivate persADM
+AAss -> persADM : getPublicationTypes()
+activate persADM
+persADM --> AAss : publicationTypeIds
+deactivate persADM
+AAss -> AFactory : create(id, name, contact,\ngenreIds, publicationTypeIds)
+activate AFactory
+AFactory -->> persAppraisal ** : <<create>>
+AFactory --> AAss : apEnPersisted
+deactivate AFactory
+AAss --> ARepo : apEnPersisted
+deactivate AAss
+
+ARepo --> ApEnService : apEnPersisted
+deactivate ARepo
+deactivate ApEnService
+
+@enduml

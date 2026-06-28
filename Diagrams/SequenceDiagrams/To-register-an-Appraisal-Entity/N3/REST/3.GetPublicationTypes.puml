@@ -6,21 +6,21 @@ title Get Publication Types
 participant ":AppraisalEntityRESTController" as Ctrl
 participant ":IPublicationTypeRepository" as PubTypeRepo
 participant ":IPublicationTypeRepositoryJPA" as PubRepoJPA
-participant "pubTypeListDM\n:List<PublicationTypeDM>" as pubTypeDM
 participant ":PublicationTypeAssembler" as PubAssembler
-participant "persistedPublicationTypeList\n:List<PublicationType>" as persistedPubTypeList
+participant "pubTypeListDM\n:List<PublicationTypeDM>" as pubTypeDM
+participant "persistedPubTypeList\n:List<PublicationType>" as persistedPubTypeList
 participant ":PublicationTypeFactory" as PubFactory
-participant "persistedPublicationType\n:PublicationType" as persistedPubType
+participant "persistedPubType\n:PubType" as persistedPubType
 participant ":PublicationTypeMapper" as PubTypeMapper
-participant "listOfPublicationTypeDTO\n:List<PublicationTypeDTO>" as PubTypeDTO
-participant "publicationType\n:PublicationType" as PublicationType
-participant "publicationTypeDTO\n:PublicationTypeDTO" as PDTO
+participant "listOfPubTypeDTO\n:List<PublicationTypeDTO>" as PubTypeDTO
+participant "pubType\n:PublicationType" as PublicationType
+participant "pubTypeDTO\n:PublicationTypeDTO" as PDTO
 database "Database" as DB
 
 note over Ctrl #E3F2FD
 <b>Navigation</b>
 ---
-[[1_MainDiagram.puml Return to Main Diagram]]
+[[1.MainDiagram.puml Back to main diagram]]
 end note
 
 Ctrl -> PubTypeRepo : findAll()
@@ -29,7 +29,7 @@ activate PubTypeRepo
 PubTypeRepo -> PubRepoJPA : findAll()
 activate PubRepoJPA
 
-PubRepoJPA -> DB : SELECT * FROM publication_type
+PubRepoJPA -> DB : SELECT * FROM publication-types
 activate DB
 DB --> PubRepoJPA : data
 deactivate DB
@@ -60,21 +60,21 @@ loop for each pubTypeDM in pubTypeListDM
     PubFactory --> PubAssembler : persistedPublicationType
     deactivate PubFactory
 
-    PubAssembler -> PubAssembler : persistedPublicationTypeList.add(persistedPublicationType)
+    PubAssembler -> PubAssembler : persistedPubTypeList\n.add(persistedPubType)
 end
 
-PubAssembler --> PubTypeRepo : persistedPublicationTypeList
+PubAssembler --> PubTypeRepo : persistedPubTypeList
 deactivate PubAssembler
 
-PubTypeRepo --> Ctrl : persistedPublicationTypeList
+PubTypeRepo --> Ctrl : persistedPubTypeList
 deactivate PubTypeRepo
 
-Ctrl -> PubTypeMapper : toDTOs(persistedPublicationTypeList)
+Ctrl -> PubTypeMapper : toDTOs(persistedPubTypeList)
 activate PubTypeMapper
 
 PubTypeMapper -->> PubTypeDTO ** : <<create>>
 
-loop for each publicationType in persistedPublicationTypeList
+loop for each publicationType in persistedPubTypeList
     PubTypeMapper -> PublicationType : getId()
     activate PublicationType
     PublicationType --> PubTypeMapper : id
@@ -86,10 +86,10 @@ loop for each publicationType in persistedPublicationTypeList
     deactivate PublicationType
 
     PubTypeMapper -->> PDTO ** : <<create>>
-    PubTypeMapper -> PubTypeMapper : listOfPublicationTypeDTO.add(publicationTypeDTO)
+    PubTypeMapper -> PubTypeMapper : listOfPubTypeDTO.add(pubTypeDTO)
 end
 
-PubTypeMapper --> Ctrl : listOfPublicationTypeDTO
+PubTypeMapper --> Ctrl : listOfPubTypeDTO
 deactivate PubTypeMapper
 
 @enduml

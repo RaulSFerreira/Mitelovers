@@ -1,0 +1,36 @@
+@startuml
+
+hide footbox
+autonumber
+
+title To register an appraisal entity in the system
+
+actor Administrator
+participant ":System" as System
+
+' Human communication started by Administrator
+Administrator -> System : I want to register an Appraisal Entity in the system
+activate Administrator
+
+activate System
+System -->> Administrator : Please provide name and contact
+deactivate System
+
+Administrator -> System : name and contact
+
+activate System
+System -->> Administrator : Please, select the genre(s) from the list
+deactivate System
+Administrator -> System : Selected genre(s)
+
+activate System
+System -->> Administrator : Please, select the publication type(s)
+deactivate System
+Administrator -> System : Selected publication types(s)
+
+activate System
+System -->> Administrator : New appraisal entity registered in the system!
+deactivate System
+
+deactivate Administrator
+@enduml
