@@ -772,33 +772,41 @@ class CollectionOfPublicationsServiceTest {
     void findAll_shouldThrowNullPointerException_whenOwnerIdIsNull() {
         // Act + Assert
         NullPointerException ex = assertThrows(NullPointerException.class,
-                () -> service.findAllByOwnerId(null));
+                () -> service.findAllByOwnerId(null, userIdDouble));
 
         assertEquals("ownerId cannot be null", ex.getMessage());
     }
 
     @Test
-    void findAll_shouldReturnCollectionList_whenUserHasCollections() {
+    void findAll_shouldReturnCollectionList_whenUserHasCollections() throws Exception {
         // Arrange
         CollectionOfPublications collection = mock(CollectionOfPublications.class);
+        User user = mock(User.class);
+
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canAccessCollection(user, userIdDouble)).thenReturn(true);
         when(collectionOfPublicationsRepository.findAllByOwnerId(userIdDouble))
                 .thenReturn(List.of(collection));
 
         // Act
-        List<CollectionOfPublications> result = service.findAllByOwnerId(userIdDouble);
+        List<CollectionOfPublications> result = service.findAllByOwnerId(userIdDouble, userIdDouble);
 
         // Assert
         assertEquals(1, result.size());
     }
 
     @Test
-    void findAll_shouldReturnEmptyList_whenUserHasNoCollections() {
+    void findAll_shouldReturnEmptyList_whenUserHasNoCollections() throws Exception {
         // Arrange
+        User user = mock(User.class);
+
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canAccessCollection(user, userIdDouble)).thenReturn(true);
         when(collectionOfPublicationsRepository.findAllByOwnerId(userIdDouble))
                 .thenReturn(List.of());
 
         // Act
-        List<CollectionOfPublications> result = service.findAllByOwnerId(userIdDouble);
+        List<CollectionOfPublications> result = service.findAllByOwnerId(userIdDouble, userIdDouble);
 
         // Assert
         assertTrue(result.isEmpty());
@@ -813,11 +821,18 @@ class CollectionOfPublicationsServiceTest {
             throws InstanceNotFoundException {
         // Arrange
         CollectionOfPublicationsId collectionId = mock(CollectionOfPublicationsId.class);
+        UserId requestingUserId = mock(UserId.class);
+        UserId ownerId = mock(UserId.class);
+        User user = mock(User.class);
         CollectionOfPublications collection = mock(CollectionOfPublications.class);
+
         when(collectionOfPublicationsRepository.findById(collectionId)).thenReturn(Optional.of(collection));
+        when(userRepository.findByID(requestingUserId)).thenReturn(Optional.of(user));
+        when(collection.getOwnerId()).thenReturn(ownerId);
+        when(policy.canAccessCollection(user, ownerId)).thenReturn(true);
 
         // Act
-        CollectionOfPublications result = service.findById(collectionId);
+        CollectionOfPublications result = service.findById(collectionId, requestingUserId);
 
         // Assert
         assertEquals(collection, result);
@@ -828,12 +843,79 @@ class CollectionOfPublicationsServiceTest {
             throws InstanceNotFoundException {
         // Arrange
         CollectionOfPublicationsId collectionId = mock(CollectionOfPublicationsId.class);
-        when(collectionOfPublicationsRepository.findById(collectionId))
-                .thenReturn(Optional.empty());
+        UserId requestingUserId = mock(UserId.class);
+        when(collectionOfPublicationsRepository.findById(collectionId)).thenReturn(Optional.empty());
 
         // Act + Assert
         assertThrows(InstanceNotFoundException.class,
-                () -> service.findById(collectionId));
+                () -> service.findById(collectionId, requestingUserId));
+    }
+
+    @Test
+    void findById_shouldThrowAccessDeniedException_whenUserIsNotOwnerNorAdmin()
+            throws InstanceNotFoundException {
+        // Arrange
+        CollectionOfPublicationsId collectionId = mock(CollectionOfPublicationsId.class);
+        UserId requestingUserId = mock(UserId.class);
+        UserId ownerId = mock(UserId.class);
+        User user = mock(User.class);
+        CollectionOfPublications collection = mock(CollectionOfPublications.class);
+
+        when(collectionOfPublicationsRepository.findById(collectionId)).thenReturn(Optional.of(collection));
+        when(userRepository.findByID(requestingUserId)).thenReturn(Optional.of(user));
+        when(collection.getOwnerId()).thenReturn(ownerId);
+        when(policy.canAccessCollection(user, ownerId)).thenReturn(false);
+
+        // Act + Assert
+        assertThrows(AccessDeniedException.class,
+                () -> service.findById(collectionId, requestingUserId));
+    }
+
+    // -------------------------------------------------------------------------
+// findPublicById
+// -------------------------------------------------------------------------
+
+    @Test
+    void findPublicById_shouldReturnCollection_whenCollectionExistsAndIsPublic()
+            throws InstanceNotFoundException {
+        // Arrange
+        CollectionOfPublicationsId collectionId = mock(CollectionOfPublicationsId.class);
+        CollectionOfPublications collection = mock(CollectionOfPublications.class);
+
+        when(collectionOfPublicationsRepository.findById(collectionId)).thenReturn(Optional.of(collection));
+        when(collection.isCurrentlyPublic()).thenReturn(true);
+
+        // Act
+        CollectionOfPublications result = service.findPublicById(collectionId);
+
+        // Assert
+        assertEquals(collection, result);
+    }
+
+    @Test
+    void findPublicById_shouldThrowInstanceNotFoundException_whenCollectionDoesNotExist() {
+        // Arrange
+        CollectionOfPublicationsId collectionId = mock(CollectionOfPublicationsId.class);
+
+        when(collectionOfPublicationsRepository.findById(collectionId)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(InstanceNotFoundException.class,
+                () -> service.findPublicById(collectionId));
+    }
+
+    @Test
+    void findPublicById_shouldThrowInstanceNotFoundException_whenCollectionIsNotPublic() {
+        // Arrange
+        CollectionOfPublicationsId collectionId = mock(CollectionOfPublicationsId.class);
+        CollectionOfPublications collection = mock(CollectionOfPublications.class);
+
+        when(collectionOfPublicationsRepository.findById(collectionId)).thenReturn(Optional.of(collection));
+        when(collection.isCurrentlyPublic()).thenReturn(false);
+
+        // Act + Assert
+        assertThrows(InstanceNotFoundException.class,
+                () -> service.findPublicById(collectionId));
     }
 
 // ===============================================================
@@ -1041,6 +1123,62 @@ class CollectionOfPublicationsServiceTest {
                 service::findAllPublicCollections);
     }
 
+// -------------------------------------------------------------------------
+// ------------------- CAN GET ---------------------------------------------
+// -------------------------------------------------------------------------
+
+    @Test
+    void canGet_shouldReturnTrue_whenUserIsOwner() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canAccessCollection(user, ownerIdDouble)).thenReturn(true);
+
+        // Act
+        boolean result = service.canGet(userIdDouble, ownerIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canGet_shouldReturnTrue_whenUserIsAdmin() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canAccessCollection(user, ownerIdDouble)).thenReturn(true);
+
+        // Act
+        boolean result = service.canGet(userIdDouble, ownerIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canGet_shouldReturnFalse_whenUserIsNeitherOwnerNorAdmin() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canAccessCollection(user, ownerIdDouble)).thenReturn(false);
+
+        // Act
+        boolean result = service.canGet(userIdDouble, ownerIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+    @Test
+    void canGet_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canGet(userIdDouble, ownerIdDouble));
+    }
+
 // ==========================================================================
 // ------------------- FIND ALL COLLECTIONS ---------------------------------
 // ==========================================================================
@@ -1113,5 +1251,173 @@ class CollectionOfPublicationsServiceTest {
 
         // ASSERT
         assertTrue(result.isEmpty());
+    }
+
+// ==========================================================================
+// ------------------- CAN CREATE -------------------------------------------
+// ==========================================================================
+
+    @Test
+    void canCreateCollection_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canCreateCollectionOfPublications(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canCreateCollection(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canCreateCollection_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canCreateCollection(userIdDouble));
+    }
+
+    @Test
+    void canCreateCollection_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canCreateCollectionOfPublications(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canCreateCollection(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+// ==========================================================================
+// ------------------- CAN SHARE --------------------------------------------
+// ==========================================================================
+
+    @Test
+    void canShareCollection_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canShareCollectionOfPublications(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canShareCollection(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canShareCollection_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canShareCollection(userIdDouble));
+    }
+
+    @Test
+    void canShareCollection_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canShareCollectionOfPublications(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canShareCollection(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+// ==========================================================================
+// ------------------- CAN MAKE PUBLIC UNTIL --------------------------------
+// ==========================================================================
+
+    @Test
+    void canMakeCollectionPublicUntil_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canMakeCollectionPublicUntil(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canMakeCollectionPublicUntil(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canMakeCollectionPublicUntil_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canMakeCollectionPublicUntil(userIdDouble));
+    }
+
+    @Test
+    void canMakeCollectionPublicUntil_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canMakeCollectionPublicUntil(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canMakeCollectionPublicUntil(userIdDouble);
+
+        // Assert
+        assertFalse(result);
+    }
+
+// ==========================================================================
+// ------------------- CAN VIEW ALL -----------------------------------------
+// ==========================================================================
+
+    @Test
+    void canViewAllCollections_shouldReturnTrue_whenUserIsAuthorized() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canViewAllCollections(user)).thenReturn(true);
+
+        // Act
+        boolean result = service.canViewAllCollections(userIdDouble);
+
+        // Assert
+        assertTrue(result);
+    }
+
+    @Test
+    void canViewAllCollections_shouldThrowUsernameNotFoundException_whenUserDoesNotExist() {
+        // Arrange
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThrows(UsernameNotFoundException.class,
+                () -> service.canViewAllCollections(userIdDouble));
+    }
+
+    @Test
+    void canViewAllCollections_shouldReturnFalse_whenUserLacksPermission() {
+        // Arrange
+        User user = mock(User.class);
+        when(userRepository.findByID(userIdDouble)).thenReturn(Optional.of(user));
+        when(policy.canViewAllCollections(user)).thenReturn(false);
+
+        // Act
+        boolean result = service.canViewAllCollections(userIdDouble);
+
+        // Assert
+        assertFalse(result);
     }
 }

@@ -17,9 +17,11 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.hateoas.Link;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import javax.management.InstanceNotFoundException;
 import java.time.LocalDate;
@@ -293,7 +295,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(true);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -361,7 +363,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(false);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -566,7 +568,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(true);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -777,7 +779,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(true);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -849,7 +851,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 userIdVO))
                 .thenReturn(false);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findById(collectionIdVO, userIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getOwnerLinks(userIdVO))
@@ -1158,7 +1160,7 @@ class CollectionOfPublicationsRESTControllerTest {
 
         when(collectionDouble.id()).thenReturn(collectionIdDouble);
         when(collectionIdDouble.toString()).thenReturn("collection-123");
-        when(collectionService.findAllByOwnerId(userIdDouble)).thenReturn(List.of(collectionDouble));
+        when(collectionService.findAllByOwnerId(userIdDouble, userIdDouble)).thenReturn(List.of(collectionDouble));
         when(linkProvider.getOwnerLinks(userIdDouble)).thenReturn(new ArrayList<>());
 
         try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
@@ -1210,7 +1212,7 @@ class CollectionOfPublicationsRESTControllerTest {
     }
 
     @Test
-    void findCollectionsByOwnerId_shouldReturnInternalServerError_onException() {
+    void findCollectionsByOwnerId_shouldReturnInternalServerError_onException() throws InstanceNotFoundException {
 
         // ARRANGE
         String userId = "user-123";
@@ -1225,7 +1227,7 @@ class CollectionOfPublicationsRESTControllerTest {
                             CollectionOfPublicationsMapper.toUserId(any()))
                     .thenReturn(userIdDouble);
 
-            when(collectionService.findAllByOwnerId(userIdDouble))
+            when(collectionService.findAllByOwnerId(userIdDouble, userIdDouble))
                     .thenThrow(new RuntimeException());
 
             // ACT
@@ -1266,7 +1268,7 @@ class CollectionOfPublicationsRESTControllerTest {
                         true
                 );
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findPublicById(collectionIdVO))
                 .thenReturn(collectionDouble);
 
         when(linkProvider.getPublicLinks())
@@ -1308,7 +1310,7 @@ class CollectionOfPublicationsRESTControllerTest {
         CollectionOfPublicationsId collectionIdVO =
                 mock(CollectionOfPublicationsId.class);
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findPublicById(collectionIdVO))
                 .thenThrow(new InstanceNotFoundException("not found"));
 
         try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
@@ -1342,7 +1344,7 @@ class CollectionOfPublicationsRESTControllerTest {
                 mock(CollectionOfPublicationsId.class);
 
 
-        when(collectionService.findById(collectionIdVO))
+        when(collectionService.findPublicById(collectionIdVO))
                 .thenThrow(new RuntimeException());
 
         try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
@@ -1546,6 +1548,606 @@ class CollectionOfPublicationsRESTControllerTest {
                     response.getStatusCode().value());
 
             assertNull(response.getBody());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+// OPTIONS
+// -------------------------------------------------------------------------
+
+    @Test
+    void optionsRoot_shouldReturnOptionsOnly_whenNoUserIdProvided() {
+        // ACT
+        ResponseEntity<Void> response = controller.optionsRoot(null);
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+        assertFalse(response.getHeaders().getAllow().contains(HttpMethod.POST));
+    }
+
+    @Test
+    void optionsRoot_shouldIncludePost_whenUserIsAuthorized() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canCreateCollection(userIdVO)).thenReturn(true);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsRoot("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.POST));
+        }
+    }
+
+    @Test
+    void optionsRoot_shouldExcludePost_whenUserLacksPermission() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canCreateCollection(userIdVO)).thenReturn(false);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsRoot("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertFalse(response.getHeaders().getAllow().contains(HttpMethod.POST));
+        }
+    }
+
+    @Test
+    void optionsRoot_shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canCreateCollection(userIdVO))
+                    .thenThrow(new UsernameNotFoundException("not found"));
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsRoot("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsRoot_shouldReturnBadRequest_whenUserIdIsInvalid() {
+        // ARRANGE
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("bad-id"))
+                    .thenThrow(new IllegalArgumentException());
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsRoot("bad-id");
+
+            // ASSERT
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsById_shouldReturnOkWithAllowHeader() {
+
+        // ACT
+        ResponseEntity<Void> response = controller.optionsById();
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+    }
+
+// -------------------------------------------------------------------------
+// optionsMakePublic
+// -------------------------------------------------------------------------
+
+    @Test
+    void optionsMakePublic_shouldReturnOptionsOnly_whenNoUserIdProvided() {
+        // ACT
+        ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", null);
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+        assertFalse(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+    }
+
+    @Test
+    void optionsMakePublic_shouldIncludePatch_whenUserIsAuthorized() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canShareCollection(userIdVO)).thenReturn(true);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        }
+    }
+
+    @Test
+    void optionsMakePublic_shouldExcludePatch_whenUserLacksPermission() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canShareCollection(userIdVO)).thenReturn(false);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertFalse(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        }
+    }
+
+    @Test
+    void optionsMakePublic_shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canShareCollection(userIdVO))
+                    .thenThrow(new UsernameNotFoundException("not found"));
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsMakePublic_shouldReturnBadRequest_whenUserIdIsInvalid() {
+        // ARRANGE
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("bad-id"))
+                    .thenThrow(new IllegalArgumentException());
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublic("collection-123", "bad-id");
+
+            // ASSERT
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsMakePrivate_shouldReturnOptionsOnly_whenNoUserIdProvided() {
+        // ACT
+        ResponseEntity<Void> response = controller.optionsMakePrivate(null, "collection-123");
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+        assertFalse(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+    }
+
+    @Test
+    void optionsMakePrivate_shouldIncludePatch_whenUserIsAuthorized() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canShareCollection(userIdVO)).thenReturn(true);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        }
+    }
+
+    @Test
+    void optionsMakePrivate_shouldExcludePatch_whenUserLacksPermission() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canShareCollection(userIdVO)).thenReturn(false);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertFalse(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        }
+    }
+
+    @Test
+    void optionsMakePrivate_shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canShareCollection(userIdVO))
+                    .thenThrow(new UsernameNotFoundException("not found"));
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsMakePrivate_shouldReturnBadRequest_whenUserIdIsInvalid() {
+        // ARRANGE
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("bad-id"))
+                    .thenThrow(new IllegalArgumentException());
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePrivate("collection-123", "bad-id");
+
+            // ASSERT
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsMakePublicUntil_shouldReturnOptionsOnly_whenNoUserIdProvided() {
+        // ACT
+        ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", null);
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+        assertFalse(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+    }
+
+    @Test
+    void optionsMakePublicUntil_shouldIncludePatch_whenUserIsAuthorized() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canMakeCollectionPublicUntil(userIdVO)).thenReturn(true);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        }
+    }
+
+    @Test
+    void optionsMakePublicUntil_shouldExcludePatch_whenUserLacksPermission() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canMakeCollectionPublicUntil(userIdVO)).thenReturn(false);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertFalse(response.getHeaders().getAllow().contains(HttpMethod.PATCH));
+        }
+    }
+
+    @Test
+    void optionsMakePublicUntil_shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canMakeCollectionPublicUntil(userIdVO))
+                    .thenThrow(new UsernameNotFoundException("not found"));
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsMakePublicUntil_shouldReturnBadRequest_whenUserIdIsInvalid() {
+        // ARRANGE
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("bad-id"))
+                    .thenThrow(new IllegalArgumentException());
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsMakePublicUntil("collection-123", "bad-id");
+
+            // ASSERT
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
+        }
+    }
+
+// -------------------------------------------------------------------------
+// optionsOwner
+// -------------------------------------------------------------------------
+
+    @Test
+    void optionsOwner_shouldReturnOptionsOnly_whenNoUserIdProvided() {
+        // ACT
+        ResponseEntity<Void> response = controller.optionsOwner(null);
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+        assertFalse(response.getHeaders().getAllow().contains(HttpMethod.GET));
+    }
+
+    @Test
+    void optionsOwner_shouldIncludeGet_whenUserIsAuthorized() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canGet(userIdVO, userIdVO)).thenReturn(true);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsOwner("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        }
+    }
+
+    @Test
+    void optionsOwner_shouldExcludeGet_whenUserLacksPermission() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canGet(userIdVO, userIdVO)).thenReturn(false);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsOwner("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertFalse(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        }
+    }
+
+    @Test
+    void optionsOwner_shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canGet(userIdVO, userIdVO))
+                    .thenThrow(new UsernameNotFoundException("not found"));
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsOwner("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsOwner_shouldReturnBadRequest_whenUserIdIsInvalid() {
+        // ARRANGE
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("bad-id"))
+                    .thenThrow(new IllegalArgumentException());
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsOwner("bad-id");
+
+            // ASSERT
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsAdminAll_shouldReturnOptionsOnly_whenNoUserIdProvided() {
+        // ACT
+        ResponseEntity<Void> response = controller.optionsAdminAll(null);
+
+        // ASSERT
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+        assertFalse(response.getHeaders().getAllow().contains(HttpMethod.GET));
+    }
+
+    @Test
+    void optionsAdminAll_shouldIncludeGet_whenUserIsAuthorized() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canViewAllCollections(userIdVO)).thenReturn(true);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsAdminAll("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        }
+    }
+
+    @Test
+    void optionsAdminAll_shouldExcludeGet_whenUserLacksPermission() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canViewAllCollections(userIdVO)).thenReturn(false);
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsAdminAll("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+            assertTrue(response.getHeaders().getAllow().contains(HttpMethod.OPTIONS));
+            assertFalse(response.getHeaders().getAllow().contains(HttpMethod.GET));
+        }
+    }
+
+    @Test
+    void optionsAdminAll_shouldReturnNotFound_whenUserDoesNotExist() throws Exception {
+        // ARRANGE
+        UserId userIdVO = mock(UserId.class);
+
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("user-123"))
+                    .thenReturn(userIdVO);
+
+            when(collectionService.canViewAllCollections(userIdVO))
+                    .thenThrow(new UsernameNotFoundException("not found"));
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsAdminAll("user-123");
+
+            // ASSERT
+            assertEquals(HttpStatus.NOT_FOUND.value(), response.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void optionsAdminAll_shouldReturnBadRequest_whenUserIdIsInvalid() {
+        // ARRANGE
+        try (MockedStatic<CollectionOfPublicationsMapper> mapperMock =
+                     mockStatic(CollectionOfPublicationsMapper.class)) {
+
+            mapperMock.when(() -> CollectionOfPublicationsMapper.toUserId("bad-id"))
+                    .thenThrow(new IllegalArgumentException());
+
+            // ACT
+            ResponseEntity<Void> response = controller.optionsAdminAll("bad-id");
+
+            // ASSERT
+            assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
         }
     }
 }
