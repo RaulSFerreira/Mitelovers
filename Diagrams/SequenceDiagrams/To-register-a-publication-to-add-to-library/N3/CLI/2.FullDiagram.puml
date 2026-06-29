@@ -1,0 +1,99 @@
+@startuml
+hide footbox
+autonumber
+title To Register a New Publication Sample (Full Diagram)
+
+actor User
+participant ":UI" as UI
+participant ":ToRegisterNewPublicationCtrl" as Controller
+participant ":PublicationSampleService" as Service
+participant ":IPublicationSampleRepository" as Repo
+participant ":PublicationSampleRepositoryJPAImpl" as RepoImpl
+participant ":PublicationSampleAssembler" as Assembler
+participant ":PublicationSampleFactory" as Factory
+participant ":IPublicationSampleRepositoryJPA" as JPA
+participant "pbSamplePersisted: PublicationSample" as pbSample
+participant "pbSampleDM: PublicationSampleDM" as pbSampleDM
+
+database "DB" as DB
+
+User -> UI : I want to register a publication
+activate UI
+
+UI --> User : Please enter the publication that \nyou want to add on MiteLovers
+deactivate UI
+
+User -> UI : Here are the details
+activate UI
+
+UI -> Controller : register(bibliographicalDataId, userId,\npublicationStatus, editionId, condition)
+activate Controller
+
+Controller -> Service : createAndSave(bibliographicalDataId, userId,\npublicationStatus, editionId, condition)
+activate Service
+
+' =========================
+' Factory creation
+' =========================
+Service -> Factory : create(bibliographicalDataId, userId,\npublicationStatus, editionId, condition)
+activate Factory
+Factory -->> pbSample** : <<create>>
+Factory --> Service : pbSample
+deactivate Factory
+
+' =========================
+' Save flow
+' =========================
+Service -> Repo : save(pbSample)
+activate Repo
+Repo -> RepoImpl : save(pbSample)
+activate RepoImpl
+
+RepoImpl -> Assembler : toDM(pbSample)
+activate Assembler
+Assembler -->> pbSampleDM** : <<create>>
+Assembler --> RepoImpl : pbSampleDM
+deactivate Assembler
+
+RepoImpl -> JPA : save(pbSampleDM)
+activate JPA
+
+JPA -> DB : INSERT INTO publication_sample ...
+activate DB
+DB --> JPA : persisted data
+deactivate DB
+
+JPA -->> pbSampleDM** : <<create>>
+JPA --> RepoImpl : pbSampleDM
+deactivate JPA
+
+' ==============
+' Reconstruction
+' ==============
+RepoImpl -> Assembler : toDomain(pbSampleDM)
+activate Assembler
+
+Assembler -> Factory : create(pubSampleId, bibliographicalDataId,\nuserId, publicationStatus, editionId, condition)
+activate Factory
+Factory -->> pbSample** : <<create>>
+Factory --> Assembler : pbSamplePersisted
+deactivate Factory
+
+Assembler --> RepoImpl : pbSamplePersisted
+deactivate Assembler
+
+RepoImpl --> Repo : pbSamplePersisted
+deactivate RepoImpl
+Repo --> Service : pbSamplePersisted
+deactivate Repo
+
+Service --> Controller : pbSamplePersisted
+deactivate Service
+
+Controller --> UI : success
+deactivate Controller
+
+UI --> User : Success
+deactivate UI
+
+@enduml

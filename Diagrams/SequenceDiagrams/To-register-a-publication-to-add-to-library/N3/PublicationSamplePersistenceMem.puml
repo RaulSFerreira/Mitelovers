@@ -1,0 +1,28 @@
+@startuml
+autonumber
+hide footbox
+title PublicationSample Persistence In-Memory
+
+participant ":IPublicationSample\nRepository" as PubRepo
+participant ":PublicationSample\nRepositoryMem" as PubRepoMem
+participant "pubSampleList:\nList<PublicationSample>" as pubSampleList
+
+ref over PubRepo
+    [[REST/1.MainDiagram.puml Back to main diagram REST]]
+    [[CLI/1.MainDiagram.puml Back to main diagram CLI]]
+end ref
+
+PubRepo -> PubRepoMem : save(pbSample)
+activate PubRepo
+activate PubRepoMem
+
+PubRepoMem -> pubSampleList : add(pbSample)
+activate pubSampleList
+pubSampleList --> PubRepoMem : ok
+deactivate pubSampleList
+
+PubRepoMem --> PubRepo : pbSample
+deactivate PubRepoMem
+deactivate PubRepo
+
+@enduml

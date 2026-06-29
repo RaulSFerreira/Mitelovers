@@ -25,7 +25,7 @@ class UserDM {
     +getId(): UserId
 }
 
-class IPublicationSampleAuthorizationPolicy {
+class PublicationSampleAuthorizationPolicy {
     +canCreatePublicationSample(user: User): boolean
 }
 
@@ -89,10 +89,9 @@ rectangle Database {
 UI "1" ..> "1" ToRegisterNewPublicationCtrl : uses
 
 ToRegisterNewPublicationCtrl "1" ..> "1" PublicationSampleService : delegates to
-ToRegisterNewPublicationCtrl "1" ..> "1" IUserRepository : uses
 
 PublicationSampleService "1" ..> "1" IUserRepository : uses
-PublicationSampleService "1" ..> "1" IPublicationSampleAuthorizationPolicy : uses
+PublicationSampleService "1" ..> "1" PublicationSampleAuthorizationPolicy : uses
 PublicationSampleService "1" ..> "1" IPublicationSampleRepository : uses
 PublicationSampleService "1" ..> "1" PublicationSampleFactory : uses
 

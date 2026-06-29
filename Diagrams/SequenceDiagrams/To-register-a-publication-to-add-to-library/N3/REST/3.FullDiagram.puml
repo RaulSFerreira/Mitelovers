@@ -7,7 +7,7 @@ participant ":PublicationSampleRESTController" as Ctrl
 participant ":PublicationSampleMapper" as Mapper
 participant ":PublicationSampleService" as Service
 participant ":IUserRepository" as UserRepo
-participant ":IPublicationSampleAuthorizationPolicy" as Policy
+participant ":PublicationSampleAuthorizationPolicy" as Policy
 participant ":PublicationSampleFactory" as Factory
 participant "created: PublicationSample" as created
 participant ":IPublicationSampleRepository" as PubRepo
@@ -24,9 +24,36 @@ participant "owner: User" as owner
 participant ":PublicationSampleLinkProvider" as LinkProvider
 participant "result: PublicationDTO" as result
 
-[o-> Ctrl : OPTIONS /publicationSamples
+[o-> Ctrl : OPTIONS /publicationSamples?userId={userId}
 activate Ctrl
-[o<-- Ctrl : 200 OK\n Allow: GET, POST, OPTIONS
+
+Ctrl -> Mapper : toUserId(userId)
+activate Mapper
+Mapper --> Ctrl : id: UserId
+deactivate Mapper
+
+Ctrl -> Service : canCreatePublicationSample(id)
+activate Service
+
+Service -> UserRepo : findByID(id)
+activate UserRepo
+UserRepo --> Service : user
+deactivate UserRepo
+
+Service -> Policy : canCreatePublicationSample(user)
+activate Policy
+Policy --> Service : boolean
+deactivate Policy
+
+Service --> Ctrl : boolean
+deactivate Service
+
+alt boolean == true
+    [o<-- Ctrl : 200 OK\nAllow: GET, POST, OPTIONS
+else boolean == false
+    [o<-- Ctrl : 200 OK\nAllow: GET, OPTIONS
+end
+
 deactivate Ctrl
 
 [o-> Ctrl : POST /publicationSamples?userId={userId}\n body: RegisterPublicationSampleDTO

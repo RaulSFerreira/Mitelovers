@@ -21,7 +21,7 @@ participant ":PublicationSampleLinkProvider" as LinkProvider
 note over Ctrl #E3F2FD
 <b>Navigation</b>
 ---
-[[1_BackendMainDiagram.puml Return to Main Diagram]]
+[[1.MainDiagram.puml Return to Main Diagram]]
 end note
 
 Ctrl -> BDService : findById(pbSample.getBibliographicalDataID())

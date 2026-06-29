@@ -1,0 +1,55 @@
+@startuml
+autonumber
+hide footbox
+title PublicationSample Persistence JPA
+
+participant ":IPublicationSample\nRepository" as PubRepo
+participant ":PublicationSampleRepository\nJPAImpl" as PubRepoImpl
+participant ":PublicationSample\nAssembler" as Assembler
+participant ":IPublicationSample\nRepositoryJpa" as PubRepoJpa
+participant "pbSampleDM:\nPublicationSampleDM" as pbSampleDM
+participant ":PublicationSample\nFactory" as Factory
+participant "pbSample:\nPublicationSample" as pbSample
+
+database "Database" as db
+
+ref over PubRepo
+    [[REST/1.MainDiagram.puml Back to main diagram REST]]
+    [[CLI/1.MainDiagram.puml Back to main diagram CLI]]
+end ref
+
+PubRepo -> PubRepoImpl : save(pbSample)
+activate PubRepo
+activate PubRepoImpl
+
+PubRepoImpl -> Assembler : toDM(pbSample)
+activate Assembler
+Assembler -->> pbSampleDM ** : <<create>>
+Assembler --> PubRepoImpl : pbSampleDM
+deactivate Assembler
+
+PubRepoImpl -> PubRepoJpa : save(pbSampleDM)
+activate PubRepoJpa
+PubRepoJpa -> db : INSERT INTO publication_sample ...
+activate db
+db --> PubRepoJpa : persisted data
+deactivate db
+PubRepoJpa -->> pbSampleDM ** : <<create>>
+PubRepoJpa --> PubRepoImpl : pbSampleDM
+deactivate PubRepoJpa
+
+PubRepoImpl -> Assembler : toDomain(pbSampleDM)
+activate Assembler
+Assembler -> Factory : create(pubSampleId, bibliographicalDataId,\nuserId, publicationStatus, editionId, condition)
+activate Factory
+Factory -->> pbSample ** : <<create>>
+Factory --> Assembler : pbSamplePersisted
+deactivate Factory
+Assembler --> PubRepoImpl : pbSamplePersisted
+deactivate Assembler
+
+PubRepoImpl --> PubRepo : pbSamplePersisted
+deactivate PubRepoImpl
+deactivate PubRepo
+
+@enduml

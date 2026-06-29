@@ -43,7 +43,7 @@ package "Interface Adapters" {
     package "Controllers" {
         class PublicationSampleRESTController {
             + createPublicationSample(registerPublicationSampleDTO: RegisterPublicationSampleDTO, userId: String): ResponseEntity<PublicationDTO>
-            + optionsRoot(): ResponseEntity<Void>
+            + optionsRoot(userId: String): ResponseEntity<Void>
         }
 
         class PublicationSampleMapper {
@@ -69,6 +69,12 @@ package "Interface Adapters" {
         }
     }
 
+    package "Authorization" {
+        class PublicationSampleAuthorizationPolicy {
+            + canCreatePublicationSample(user: User): boolean
+        }
+    }
+
     package "Repositories" {
         class PublicationSampleRepositoryJpaImpl {
         }
@@ -89,6 +95,27 @@ package "Interface Adapters" {
 package "Application Services" {
     class PublicationSampleService {
         + createAndSave(bibliographicalDataId: BibliographicalDataId, userId: UserId, editionId: EditionId, condition: Condition): PublicationSample
+        + canCreatePublicationSample(userId: UserId): boolean
+    }
+
+    class BibliographicalDataService {
+        + findById(bibliographicalDataId: BibliographicalDataId): BibliographicalData
+    }
+
+    class EditionService {
+        + findById(editionId: EditionId): Edition
+    }
+
+    class AuthorService {
+        + findById(authorId: AuthorId): Author
+    }
+
+    class GenreService {
+        + findById(genreId: GenreId): Genre
+    }
+
+    class UserService {
+        + findByID(userId: UserId): User
     }
 }
 
@@ -106,12 +133,6 @@ package "Domain" {
     package "Factories" {
         class PublicationSampleFactory <<factory>> {
             + create(bibliographicalDataId: BibliographicalDataId, userId: UserId, editionId: EditionId, condition: Condition): PublicationSample
-        }
-    }
-
-    package "Services" {
-        interface IPublicationSampleAuthorizationPolicy {
-            + canCreatePublicationSample(user: User): boolean
         }
     }
 
@@ -133,10 +154,15 @@ package "Domain" {
 PublicationSampleRESTController "1" ..> "1" PublicationSampleService : uses
 PublicationSampleRESTController "1" ..> "1" PublicationSampleMapper : uses
 PublicationSampleRESTController "1" ..> "1" PublicationSampleLinkProvider : uses
+PublicationSampleRESTController "1" ..> "1" BibliographicalDataService : uses
+PublicationSampleRESTController "1" ..> "1" EditionService : uses
+PublicationSampleRESTController "1" ..> "1" AuthorService : uses
+PublicationSampleRESTController "1" ..> "1" GenreService : uses
+PublicationSampleRESTController "1" ..> "1" UserService : uses
 PublicationSampleRESTController "1" ..> "0..1" PublicationDTO : returns
 
 PublicationSampleService "1" ..> "1" IUserRepository : uses
-PublicationSampleService "1" ..> "1" IPublicationSampleAuthorizationPolicy : uses
+PublicationSampleService "1" ..> "1" PublicationSampleAuthorizationPolicy : uses
 PublicationSampleService "1" ..> "1" IPublicationSampleRepository : uses
 PublicationSampleService "1" ..> "1" PublicationSampleFactory : uses
 
