@@ -4,58 +4,46 @@ hide footbox
 title As a User, I want to register a new publication in the system
 
 participant "Frontend" as FE
-participant "apiClient" as Client
 participant "Backend" as BE
-participant "Database" as DB
+database "Database" as DB
 
 [o-> FE : User wants to register a new publication
 activate FE
 
-FE -> Client : OPTIONS /publicationSamples
-activate Client
-Client -> BE : OPTIONS /publicationSamples
+FE -> BE : OPTIONS /publicationSamples?userId={userId}
 activate BE
-BE --> Client : 200 OK\nAllow: GET, POST, OPTIONS
+BE --> FE : 200 OK\nAllow: GET, POST, OPTIONS
 deactivate BE
-Client --> FE : 200 OK\nAllow: GET, POST, OPTIONS
-deactivate Client
 
-FE -> Client : POST /publicationSamples?userId={userId}\n body: RegisterPublicationSampleDTO
-activate Client
-Client -> BE : POST /publicationSamples?userId={userId}\n body: RegisterPublicationSampleDTO
+FE -> BE : POST /publicationSamples?userId={userId}\n body: RegisterPublicationSampleDTO
 activate BE
 
-BE -> DB : query user
+BE -> DB : SELECT * FROM users WHERE id = ?
 activate DB
 DB --> BE : user data
 deactivate DB
 
 alt user not found
-    BE --> Client : 404 Not Found
-    Client --> FE : 404 Not Found
+    BE --> FE : 404 Not Found
 end
 
 alt user not allowed
-    BE --> Client : 403 Forbidden
-    Client --> FE : 403 Forbidden
+    BE --> FE : 403 Forbidden
 end
 
 alt publication already exists
-    BE --> Client : 409 Conflict
-    Client --> FE : 409 Conflict
+    BE --> FE : 409 Conflict
 end
 
-BE -> DB : persist publication sample
+BE -> DB : INSERT INTO publication_sample ...
 activate DB
 DB --> BE : saved data
 deactivate DB
 
 BE -> BE : build publication DTO\n+ HATEOAS links
 
-BE --> Client : 201 Created\nbody: result\n(DTO + HATEOAS links)
+BE --> FE : 201 Created\nbody: result\n(DTO + HATEOAS links)
 deactivate BE
-Client --> FE : 201 Created\nbody: result\n(DTO + HATEOAS links)
-deactivate Client
 
 [o<-- FE : render new publication
 deactivate FE
