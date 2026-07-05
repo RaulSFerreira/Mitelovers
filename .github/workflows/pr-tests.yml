@@ -6,7 +6,10 @@ on:
       - opened
       - synchronize
     branches:
-      - disabled
+      - main
+      - teamA_1
+      - teamA_2
+      - frontend
 
   push:
     branches:
