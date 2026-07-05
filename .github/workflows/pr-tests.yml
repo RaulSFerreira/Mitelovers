@@ -13,7 +13,10 @@ on:
 
   push:
     branches:
-      - disabled
+      - main
+      - teamA_1
+      - teamA_2
+      - frontend
 
 permissions:
   contents: read
