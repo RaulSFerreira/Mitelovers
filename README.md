@@ -1,11 +1,314 @@
-# MITE LOVERS — TEAM A
-
-# DevSecOps Process Documentation
+# MITELOVERS — TEAM A
 
 **Project:** MiteLovers — SWitCH Dev 2025/2026
 
+A full-stack software engineering project developed by Team A as part of the SWitCH Dev postgraduate program.
+
+The project combines backend and frontend development with automated testing, containerization, CI/CD, software quality controls, and DevSecOps practices in a team-based development environment.
+
 ---
 
+## Key Technologies
+
+`Java 17` · `Spring Boot` · `Spring Data JPA` · `Spring HATEOAS` · `Spring Security` · `React` · `Maven` · `JUnit 5` · `Mockito` · `H2` · `Docker` · `Docker Compose` · `Nginx` · `GitHub Actions` · `JaCoCo` · `PITest` · `Checkstyle` · `PMD` · `Semgrep` · `Git` · `GitHub`
+
+---
+
+## Project Overview
+
+MiteLovers was developed as a large collaborative software engineering project, with the team working incrementally across 7 sprints.
+
+The system consists of a **Spring Boot backend**, a **React-based web frontend**, and an **H2 database**, with the services containerized and orchestrated using Docker Compose.
+
+Beyond application development, a significant part of the project focused on establishing a professional engineering workflow around the application, including:
+
+* Automated builds and testing
+* Continuous Integration with GitHub Actions
+* Code quality analysis
+* Test and mutation coverage enforcement
+* Static Application Security Testing
+* Dependency vulnerability scanning
+* Secret detection
+* Container image security scanning
+* Hardened Docker images
+* Automated image publishing
+* Collaborative Git workflows
+* Pull-request validation and quality gates
+
+---
+
+## Architecture
+
+The application follows a multi-service architecture:
+
+```text
+                    ┌─────────────────────┐
+                    │    React Frontend   │
+                    │        Nginx        │
+                    └──────────┬──────────┘
+                               │
+                               │ HTTP / REST
+                               ▼
+                    ┌─────────────────────┐
+                    │  Spring Boot API    │
+                    │        Java         │
+                    └──────────┬──────────┘
+                               │
+                               │ Persistence
+                               ▼
+                    ┌─────────────────────┐
+                    │     H2 Database     │
+                    └─────────────────────┘
+```
+
+All three components can be executed as isolated containers using Docker Compose.
+
+The backend exposes the application's business functionality through REST APIs, while the frontend provides the user-facing web interface.
+
+---
+
+## My Contribution
+
+MiteLovers was developed collaboratively. My contribution spanned multiple areas of the system, from domain modelling and backend development to persistence, REST APIs, frontend integration, testing, DevSecOps, and technical design.
+
+### Domain-Driven Design & Backend
+
+I worked extensively on the application's domain model, including:
+
+* `PublicationType`
+* `CollectionOfPublications`
+* `BibliographicalData`
+* `DirectSale`
+* `Transaction`
+* `PaymentDetails`
+
+As the architecture evolved, I refactored these areas towards stronger **Domain-Driven Design (DDD)** principles, introducing explicit identifiers, aggregate boundaries, entities, value objects, factories, and repository abstractions.
+
+Business validation was progressively moved into the domain layer, while factories and dedicated reconstruction mechanisms were introduced to better protect domain invariants and separate domain behaviour from persistence concerns.
+
+### Application, Persistence & REST
+
+My work extended across several application layers, including:
+
+* Application services
+* DTO mapping
+* Repository interfaces
+* In-memory persistence
+* JPA persistence
+* REST controllers
+* HATEOAS link generation
+
+A significant part of this work involved `BibliographicalData`, where I contributed across the complete flow from the domain model through persistence and application services to the REST API.
+
+This required maintaining clear boundaries between domain, application, infrastructure, and presentation responsibilities as the architecture evolved throughout the project.
+
+### Frontend Integration
+
+I also contributed to the React frontend, particularly around the transaction workflow.
+
+This included integrating the Transaction API with:
+
+* Shopping Cart
+* My Purchases
+* Application navigation
+
+I extracted a shared `TransactionsContext` to centralize transaction state and API link navigation, helping separate application state management from individual UI components.
+
+### Software Design
+
+For the functionality I was responsible for, I produced and maintained technical design documentation throughout the project.
+
+This included:
+
+* System Sequence Diagrams
+* Class Diagrams
+* N2/N3 Sequence Diagrams
+* CLI interaction design
+* REST interaction design
+* Persistence design
+
+The diagrams evolved alongside the implementation as services, DTO mappers, repository abstractions, JPA persistence, REST endpoints, and HATEOAS were introduced.
+
+Rather than treating the diagrams as documentation produced after implementation, they were also used to reason about responsibilities and architectural decisions before and during development.
+
+### Testing & Quality
+
+Testing formed a significant part of my development process.
+
+I developed and maintained tests covering:
+
+* Domain objects
+* Factories
+* Controllers
+* Services
+* DTO mappers
+* Repositories
+* HATEOAS link providers
+* React components
+
+Mocks were used to isolate dependencies in controller and service tests.
+
+I also used **mutation testing** throughout development to identify weaknesses in the test suite and added or refactored tests accordingly. Tests were updated when responsibilities moved between controllers, services, mappers, and the domain rather than remaining coupled to outdated architectural decisions.
+
+The development process incorporated **Test-Driven Development (TDD)** practices alongside unit, integration, coverage, and mutation testing.
+
+### DevSecOps
+
+I contributed to the project's DevSecOps workflow, including implementing pipeline functionality for publishing application container images to **Docker Hub**.
+
+I also improved the team's pull-request process by adding a **security review checklist** to the shared PR template, helping integrate security considerations into the team's regular review workflow.
+
+### Team & Development Process
+
+My work was developed incrementally across the project's sprints using issues, feature branches, pull requests, code review, and frequent integration with shared team branches.
+
+I regularly worked on functionality that crossed boundaries between domain, persistence, REST, and frontend components, requiring coordination with other developers and adaptation to shared architectural decisions.
+
+I also:
+
+* Responded to pull-request review feedback
+* Reviewed work from other team members
+* Helped maintain shared architectural and coding conventions
+* Participated in task planning and sprint ceremonies
+* Took responsibility for pull-request analysis within the team
+* Presented **4 of the project's 7 Sprint Reviews**
+
+Across the project, my work covered analysis, UML design, DDD, backend development, persistence, REST/HATEOAS, frontend integration, automated testing, mutation testing, documentation, and DevSecOps.
+
+The repository preserves the original collaborative Git history so that these contributions remain visible in the context of the wider team's work.
+
+---
+
+## Repository Structure
+
+```text
+.
+├── .github/
+│   └── workflows/          # GitHub Actions CI/CD workflows
+│
+├── src/
+│   ├── main/               # Spring Boot backend
+│   └── test/               # Backend test suite
+│
+├── frontend/               # React frontend application
+├── h2/                     # H2 database container configuration
+├── Diagrams/               # Project and architecture diagrams
+├── SprintReview/           # Sprint-related documentation
+│
+├── Dockerfile              # Backend container image
+├── docker-compose.yml      # Multi-container environment
+├── nginx.conf              # Frontend web-server configuration
+├── pom.xml                 # Maven build configuration
+├── checkstyle.xml          # Static-analysis rules
+├── lint / lint.bat         # Cross-platform lint scripts
+└── run / run.bat           # Cross-platform build/test scripts
+```
+
+---
+
+## Engineering & DevSecOps
+
+A major objective of the project was to integrate software quality and security into the development lifecycle rather than treating them as separate activities.
+
+The GitHub Actions pipeline performs several checks before changes can progress through the repository.
+
+### Build & Testing
+
+The backend is built using Maven and includes:
+
+* Unit testing with JUnit
+* Mock-based testing with Mockito
+* JaCoCo line coverage
+* PITest mutation testing
+* Automated Maven verification
+
+The project enforces quality thresholds at build level, including:
+
+* **≥ 85% line coverage**
+* **≥ 95% mutation coverage**
+
+### Static Analysis
+
+Source quality is checked using:
+
+* **Checkstyle** — code style and structural rules
+* **PMD** — code smells and bad practices
+* **Semgrep** — Static Application Security Testing
+
+### Security Scanning
+
+The CI/CD workflow incorporates several automated security controls:
+
+* SAST scanning
+* Dependency vulnerability scanning
+* Secret detection
+* Container image scanning
+* Security-related pull-request feedback
+* Automated quality gates
+
+These controls follow a **shift-left security** approach, identifying problems during development rather than after deployment.
+
+### Containers
+
+The application uses containerized environments for its main services:
+
+* Spring Boot backend
+* React / Nginx frontend
+* H2 database
+
+Docker images are built using hardened runtime configurations and are validated as part of the CI/CD workflow.
+
+Docker Compose provides a reproducible local environment for running the complete system.
+
+---
+
+## CI/CD Workflow
+
+The project uses **GitHub Actions** to automate validation of incoming changes.
+
+A simplified view of the pipeline is:
+
+```text
+                         Pull Request / Push
+                                  │
+             ┌────────────────────┼────────────────────┐
+             │                    │                    │
+             ▼                    ▼                    ▼
+       Build & Tests        Static Analysis      Secret Detection
+             │                    │                    │
+             │                    │                    │
+             ├──────────────┬─────┴────────────┬──────┘
+                            │                  │
+                            ▼                  ▼
+                    Dependency Scan    Container Scan
+                            │                  │
+                            └─────────┬────────┘
+                                      │
+                                      ▼
+                               Quality Gates
+                                      │
+                                      ▼
+                             Registry Publishing
+                                      │
+                                      ▼
+                              Build Artifacts
+```
+
+This workflow ensures that application functionality, code quality, test coverage, security, and container integrity are automatically evaluated as part of the development process.
+
+---
+
+# DevSecOps Process Documentation
+
+The remainder of this README contains the project's original detailed DevSecOps documentation, including local development tooling, CI/CD configuration, quality gates, security scanning, container hardening, and sprint traceability.
+
+
+---
+
+---
+
+
+# DevSecOps Process Documentation
 ## Overview
 
 This document describes the DevSecOps workflow adopted by Team A. It covers the local development scripts, static analysis tools, test coverage enforcement, the automated CI pipeline, container build/runtime hardening, and the Git workflow conventions. The goal is to ensure every change is built, linted, tested, security-validated, and packaged into hardened, scanned container images before being integrated into shared branches or deployed.
