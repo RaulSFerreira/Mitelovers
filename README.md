@@ -297,14 +297,11 @@ A simplified view of the pipeline is:
 This workflow ensures that application functionality, code quality, test coverage, security, and container integrity are automatically evaluated as part of the development process.
 
 ---
-
-# DevSecOps Process Documentation
+---
 
 The remainder of this README contains the project's original detailed DevSecOps documentation, including local development tooling, CI/CD configuration, quality gates, security scanning, container hardening, and sprint traceability.
 
-
 ---
-
 ---
 
 
